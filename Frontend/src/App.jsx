@@ -16,6 +16,12 @@ import NewPropertyTaxAssessmentForm from "./Pages/Property/NewPropertyTaxAssessm
 import MandapStallPermissionForm from "./Pages/NOC/MandapStallPermissionForm";
 import NewWaterConnectionForm from "./Pages/Water/NewWaterConnectionForm";
 import PropertyDemolitionPermissionForm from "./Pages/Property/PropertyDemolitionPermissionForm";
+import WaterReconnectionForm from "./Pages/Water/WaterReconnectionForm";
+import WaterDisconnectionForm from "./Pages/Water/WaterDisconnectionForm";
+import UnoccupiedPropertyTaxExemptionForm from "./Pages/Property/UnoccupiedPropertyTaxExemptionForm";
+import TreeFellingBranchCuttingForm from "./Pages/NOC/TreeFellingBranchCuttingForm";
+import TradeLicenseModificationForm from "./Pages/Trade/TradeLicenseModificationForm";
+import StorageLicenseForm from "./Pages/NOC/StorageLicenseForm";
 
 function HomePage() {
   return <div>Welcome to Employee Portal</div>;
@@ -77,6 +83,34 @@ const router = createBrowserRouter([
       {
       path: "/app/FrmNewWaterConnection",
         element: <NewWaterConnectionForm />,
+      },
+      {
+      path: "/app/WaterReconnectionForm",
+        element: <WaterReconnectionForm />,
+      },
+      {
+      path: "/app/WaterDisconnectionForm",
+        element: <WaterDisconnectionForm />,
+      },
+      {
+      path: "/app/UnoccupiedPropertyTaxExemptionForm",
+        element: <UnoccupiedPropertyTaxExemptionForm />,
+      },
+      {
+      path: "/app/TreeFellingBranchCuttingForm",
+        element: <TreeFellingBranchCuttingForm />,
+      },
+      {
+      path: "/app/TradeLicenseModificationForm",
+        element: <TradeLicenseModificationForm />,
+      },
+      {
+      path: "/app/StorageLicenseForm",
+        element: <StorageLicenseForm />,
+      },
+      {
+      path: "/app/TradeLicenseModificationForm",
+        element: <TradeLicenseModificationForm />,
       },
       {
       path: "/app/FrmPropertyDemolitionPermission",
