@@ -1,0 +1,38 @@
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #083c76;
+  border-radius: 4px;
+}
+
+html, body {
+  font-family: 'Poppins', sans-serif;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: 'Poppins', sans-serif;
+}
+
+/* Number input Arrows */
+/* Chrome, Safari, Edge */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
