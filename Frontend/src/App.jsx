@@ -22,6 +22,7 @@ import UnoccupiedPropertyTaxExemptionForm from "./Pages/Property/UnoccupiedPrope
 import TreeFellingBranchCuttingForm from "./Pages/NOC/TreeFellingBranchCuttingForm";
 import TradeLicenseModificationForm from "./Pages/Trade/TradeLicenseModificationForm";
 import StorageLicenseForm from "./Pages/NOC/StorageLicenseForm";
+import PropertyTaxReassessmentForm from "./Pages/Property/PropertyTaxReassessmentForm";
 
 function HomePage() {
   return <div>Welcome to Employee Portal</div>;
@@ -107,6 +108,10 @@ const router = createBrowserRouter([
       {
       path: "/app/StorageLicenseForm",
         element: <StorageLicenseForm />,
+      },
+      {
+      path: "/app/PropertyTaxReassessmentForm",
+        element: <PropertyTaxReassessmentForm />,
       },
       {
       path: "/app/TradeLicenseModificationForm",
