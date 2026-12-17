@@ -16,6 +16,9 @@ import NewPropertyTaxAssessmentForm from "./Pages/Property/NewPropertyTaxAssessm
 import MandapStallPermissionForm from "./Pages/NOC/MandapStallPermissionForm";
 import NewWaterConnectionForm from "./Pages/Water/NewWaterConnectionForm";
 import PropertyDemolitionPermissionForm from "./Pages/Property/PropertyDemolitionPermissionForm";
+import PropertyOwnershipTransferForm from "./Pages/Property/PropertyOwnershipTransferForm";
+import PropertyTaxExemptionForm from "./Pages/Property/PropertyTaxExemptionForm";
+import RoadCuttingPermissionForm from "./Pages/NOC/RoadCuttingPermissionForm";
 
 function HomePage() {
   return <div>Welcome to Employee Portal</div>;
@@ -82,6 +85,18 @@ const router = createBrowserRouter([
       path: "/app/FrmPropertyDemolitionPermission",
         element: <PropertyDemolitionPermissionForm />,
       },
+      {
+        path: "/app/FrmPropertyOwnershipTransfer",
+        element: <PropertyOwnershipTransferForm />
+      },
+      {
+        path: "/app/FrmPropertyTaxExemptionForm",
+        element: <PropertyTaxExemptionForm />
+      },
+      {
+        path: "/app/FrmRoadCuttingPermissionForm",
+        element: <RoadCuttingPermissionForm />
+      }
     ],
   },
 ]);
