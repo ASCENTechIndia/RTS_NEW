@@ -282,7 +282,7 @@ const OTPLogin = () => {
             >
                 <div className="relative hidden shrink-0 overflow-hidden bg-[#bad2fa] lg:block lg:w-[35%]">
                     <div className="absolute -right-120 top-1/2 h-160 w-160 -translate-y-1/2 rounded-full bg-white" />
-                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#184aa6]">
+                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#0E6E8C]">
                         <img src="/login-label.png" alt="Login" className="h-16 w-16 object-contain shadow" />
                     </div>
                 </div>
@@ -299,7 +299,7 @@ const OTPLogin = () => {
                                     <Label text="Mobile Number" required className="min-w-fit"/>
 
                                     <div className="flex items-center gap-2">
-                                        <PhoneIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <PhoneIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Input
                                             id="mobile"
                                             name="mobile"
@@ -317,13 +317,13 @@ const OTPLogin = () => {
                                             autoComplete="off"
                                             onCopy={(e) => e.preventDefault()}
                                             onPaste={(e) => e.preventDefault()}
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                         />
                                     </div>
                                 </motion.div>
 
                                 {!otpSent && (
-                                    <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-[#184aa6]">
+                                    <div className="flex items-center gap-2 rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-[#0E6E8C]">
                                         <ShieldCheckIcon size={17} />
                                         <span>OTP will be sent to your registered mobile number.</span>
                                     </div>
@@ -333,7 +333,7 @@ const OTPLogin = () => {
                                     <Button
                                         type="submit"
                                         disabled={loading}
-                                        className="h-11 w-full rounded-xl bg-[#184aa6] text-sm font-semibold text-white shadow-md hover:bg-blue-900"
+                                        className="h-11 w-full rounded-xl bg-[#0E6E8C] text-sm font-semibold text-white shadow-md hover:bg-blue-900"
                                     >
                                         {loading ? (
                                             <span className="flex items-center gap-2">
@@ -380,7 +380,7 @@ const OTPLogin = () => {
                                             type="button"
                                             onClick={handleVerifyOtp}
                                             disabled={otp.length !== 4 || loading}
-                                            className="h-10 w-full rounded-xl bg-[#184aa6] text-sm font-semibold text-white hover:bg-blue-900"
+                                            className="h-10 w-full rounded-xl bg-[#0E6E8C] text-sm font-semibold text-white hover:bg-blue-900"
                                         >
                                             {loading ? "Verifying..." : "Verify OTP"}
                                         </Button>
@@ -392,7 +392,7 @@ const OTPLogin = () => {
                                                 handleChangeMobile(setFieldValue)
                                             }
                                             disabled={loading}
-                                            className="h-9 w-full rounded-lg border-[#184aa6] text-[#184aa6] hover:bg-[#184aa6] hover:text-white"
+                                            className="h-9 w-full rounded-lg border-[#0E6E8C] text-[#0E6E8C] hover:bg-[#0E6E8C] hover:text-white"
                                         >
                                             Change Mobile Number
                                         </Button>
@@ -405,7 +405,7 @@ const OTPLogin = () => {
                                                 variant="outline"
                                                 onClick={handleResendOtp}
                                                 disabled={resendTimer > 0 || resendLoading}
-                                                className="h-9 rounded-lg border-[#184aa6] px-4 text-[#184aa6] hover:bg-[#184aa6] hover:text-white"
+                                                className="h-9 rounded-lg border-[#0E6E8C] px-4 text-[#0E6E8C] hover:bg-[#0E6E8C] hover:text-white"
                                             >
                                                 {resendLoading ? (
                                                     <span className="flex items-center gap-2">
@@ -437,7 +437,7 @@ const OTPLogin = () => {
                                                 state: {...applicationState}
                                             })
                                         }
-                                        className="h-auto p-0 text-sm font-medium text-[#184aa6]"
+                                        className="h-auto p-0 text-sm font-medium text-[#0E6E8C]"
                                     >
                                         Login with Username & Password
                                     </Button>

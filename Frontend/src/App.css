@@ -1,3 +1,5 @@
+/* Global helpers. Theme colours and fonts live in index.css (RTS v4 skin). */
+
 .custom-scrollbar::-webkit-scrollbar {
   width: 4px;
   height: 4px;
@@ -9,22 +11,11 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: #083c76;
+  background: var(--rts-primary, #0E6E8C);
   border-radius: 4px;
 }
 
-html, body {
-  font-family: 'Poppins', sans-serif;
-}
-
-input,
-textarea,
-select,
-button {
-  font-family: 'Poppins', sans-serif;
-}
-
-/* Number input Arrows */
+/* Number input arrows */
 /* Chrome, Safari, Edge */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {

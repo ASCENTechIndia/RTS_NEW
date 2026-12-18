@@ -71,88 +71,108 @@ const router = createBrowserRouter([
       },
     ],
   },
-  {
+  
+{
     path: "/",
     element: <PageLayout />,
     children: [
-      {
-      path: "/app/FrmDrainageConnection",
-        element: <DrainageConnectionForm />,
-      },
-      {
-      path: "/app/FrmNewPropertyTaxAssessment",
-        element: <NewPropertyTaxAssessmentForm />,
-      },
-      {
-      path: "/app/FrmMandapStallPermission",
-        element: <MandapStallPermissionForm />,
-      },
-      {
-      path: "/app/FrmNewWaterConnection",
-        element: <NewWaterConnectionForm />,
-      },
-      {
-      path: "/app/WaterReconnectionForm",
-        element: <WaterReconnectionForm />,
-      },
-      {
-      path: "/app/WaterDisconnectionForm",
-        element: <WaterDisconnectionForm />,
-      },
-      {
-      path: "/app/UnoccupiedPropertyTaxExemptionForm",
-        element: <UnoccupiedPropertyTaxExemptionForm />,
-      },
-      {
-      path: "/app/TreeFellingBranchCuttingForm",
-        element: <TreeFellingBranchCuttingForm />,
-      },
-      {
-      path: "/app/TradeLicenseModificationForm",
-        element: <TradeLicenseModificationForm />,
-      },
-      {
-      path: "/app/StorageLicenseForm",
-        element: <StorageLicenseForm />,
-      },
-      {
-      path: "/app/PropertyTaxReassessmentForm",
-        element: <PropertyTaxReassessmentForm />,
-      },
-      {
-      path: "/app/TradeLicenseModificationForm",
-        element: <TradeLicenseModificationForm />,
-      },
-      {
-      path: "/app/MovieShootingPermissionForm",
-        element: <MovieShootingPermissionForm />,
-      },
-      {
+
+        // ==================== PROPERTY DEPARTMENT ====================
+
+        {
+            path: "/app/FrmNewPropertyTaxAssessment",
+            element: <NewPropertyTaxAssessmentForm />,
+        },
+        {
+            path: "/app/FrmPropertyDemolitionPermission",
+            element: <PropertyDemolitionPermissionForm />,
+        },
+        {
+            path: "/app/FrmPropertyOwnershipTransfer",
+            element: <PropertyOwnershipTransferForm />,
+        },
+        {
+            path: "/app/PropertyTaxReassessmentForm",
+            element: <PropertyTaxReassessmentForm />,
+        },
+        {
+            path: "/app/FrmPropertyTaxExemptionForm",
+            element: <PropertyTaxExemptionForm />,
+        },
+        {
+            path: "/app/UnoccupiedPropertyTaxExemptionForm",
+            element: <UnoccupiedPropertyTaxExemptionForm />,
+        },
+
+
+        // ==================== WATER DEPARTMENT ====================
+
+        {
+            path: "/app/FrmDrainageConnection",
+            element: <DrainageConnectionForm />,
+        },
+        {
+            path: "/app/FrmNewWaterConnection",
+            element: <NewWaterConnectionForm />,
+        },
+        {
+            path: "/app/PlumberEmpanelmentForm",
+            element: <PlumberEmpanelmentForm />,
+        },
+        {
+            path: "/app/WaterDisconnectionForm",
+            element: <WaterDisconnectionForm />,
+        },
+        {
+            path: "/app/WaterReconnectionForm",
+            element: <WaterReconnectionForm />,
+        },
+
+
+        // ==================== NOC DEPARTMENT ====================
+
+        {
+            path: "/app/FrmMandapStallPermission",
+            element: <MandapStallPermissionForm />,
+        },
+        {
+            path: "/app/MovieShootingPermissionForm",
+            element: <MovieShootingPermissionForm />,
+        },
+        {
+            path: "/app/FrmRoadCuttingPermissionForm",
+            element: <RoadCuttingPermissionForm />,
+        },
+        {
+            path: "/app/TreeFellingBranchCuttingForm",
+            element: <TreeFellingBranchCuttingForm />,
+        },
+
+
+        // ==================== TRADE DEPARTMENT ====================
+
+        {
+            path: "/app/TradeLicenseForm",
+            element: <TradeLicenseForm />,
+        },
+        {
+            path: "/app/StorageLicenseForm",
+            element: <StorageLicenseForm />,
+        },
+        {
+            path: "/app/TradeLicenseModificationForm",
+            element: <TradeLicenseModificationForm />,
+        },
+        {
       path: "/app/TradeLicenseForm",
         element: <TradeLicenseForm />,
       },
-      {
-      path: "/app/PlumberEmpanelmentForm",
-        element: <PlumberEmpanelmentForm />,
-      },
-      {
-      path: "/app/FrmPropertyDemolitionPermission",
-        element: <PropertyDemolitionPermissionForm />,
-      },
-      {
-        path: "/app/FrmPropertyOwnershipTransfer",
-        element: <PropertyOwnershipTransferForm />
-      },
-      {
-        path: "/app/FrmPropertyTaxExemptionForm",
-        element: <PropertyTaxExemptionForm />
-      },
-      {
-        path: "/app/FrmRoadCuttingPermissionForm",
-        element: <RoadCuttingPermissionForm />
-      }
+
+        // Trade License Transfer route can be added when its component is available.
+
     ],
-  },
+},
+
 ]);
 
 function App() {

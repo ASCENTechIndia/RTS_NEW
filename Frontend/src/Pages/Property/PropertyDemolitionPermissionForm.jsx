@@ -424,11 +424,6 @@ const PropertyDemolitionPermissionForm = () => {
           <div className="mt-2 text-base">
             मालमत्ता पाडण्याची परवानगी मिळण्यासाठी अर्ज
           </div>
-          <div className="mt-2 text-sm font-medium text-gray-600">
-            Municipal Corporation / Municipal Council
-            <br />
-            महानगरपालिका / नगरपरिषद
-          </div>
         </CardTitle>
       </CardHeader>
 
@@ -440,46 +435,6 @@ const PropertyDemolitionPermissionForm = () => {
         >
           {({ values, setFieldValue, resetForm }) => (
             <Form className="space-y-5">
-
-              {/* APPLICATION DETAILS */}
-              <div className="overflow-hidden rounded-md border">
-                <SectionHeader
-                  english="APPLICATION DETAILS"
-                  marathi="अर्जाचा तपशील"
-                />
-                <div className="bg-gray-50 px-4">
-                  <FieldPair
-                    label="Application Number (System Generated)"
-                    marathiLabel="अर्ज क्रमांक (प्रणालीद्वारे तयार)"
-                    name="applicationNumber"
-                    nameMr="applicationNumberMr"
-                    values={values}
-                    setFieldValue={setFieldValue}
-                    disabled
-                    translit="none"
-                  />
-
-                  <FieldPair
-                    label="Application Date"
-                    marathiLabel="अर्ज दिनांक"
-                    name="applicationDate"
-                    nameMr="applicationDateMr"
-                    values={values}
-                    setFieldValue={setFieldValue}
-                    type="date"
-                    translit="none"
-                  />
-
-                  <FieldPair
-                    label="ULB Name"
-                    marathiLabel="स्थानिक स्वराज्य संस्थेचे नाव"
-                    name="ulbName"
-                    nameMr="ulbNameMr"
-                    values={values}
-                    setFieldValue={setFieldValue}
-                  />
-                </div>
-              </div>
 
               {/* APPLICANT DETAILS */}
               <div className="overflow-hidden rounded-md border">

@@ -627,57 +627,10 @@ const RoadCuttingPermissionForm = () => {
                             <p className="text-center text-base font-semibold text-gray-700">
                                 रस्ता खोदाई परवानगी अर्ज
                             </p>
-
-                            <p className="text-center text-sm font-medium text-gray-600">
-                                Municipal Corporation / Municipal Council
-                                {" | "}
-                                महानगरपालिका / नगरपरिषद
-                            </p>
                         </CardHeader>
 
                         <CardContent className="space-y-6 p-4 sm:p-5">
 
-                            {/* APPLICATION DETAILS */}
-                            <section className="overflow-hidden rounded-md border">
-                                <SectionHeader
-                                    english="APPLICATION DETAILS"
-                                    marathi="अर्जाचा तपशील"
-                                />
-
-                                <div className="bg-gray-50 px-4">
-                                    <FieldPair
-                                        label="Application Number (System Generated)"
-                                        marathiLabel="अर्ज क्रमांक (प्रणालीद्वारे तयार)"
-                                        name="applicationNumber"
-                                        nameMr="applicationNumberMr"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                        disabled
-                                        translit="none"
-                                    />
-
-                                    <FieldPair
-                                        label="Application Date"
-                                        marathiLabel="अर्ज दिनांक"
-                                        name="applicationDate"
-                                        nameMr="applicationDateMr"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                        type="date"
-                                        translit="none"
-                                    />
-
-                                    <FieldPair
-                                        label="ULB Name"
-                                        marathiLabel="स्थानिक स्वराज्य संस्थेचे नाव"
-                                        name="ulbName"
-                                        nameMr="ulbNameMr"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                        required
-                                    />
-                                </div>
-                            </section>
 
                             {/* A. APPLICANT DETAILS */}
                             <section className="overflow-hidden rounded-md border">

@@ -830,14 +830,6 @@ const PropertyOwnershipTransferForm = () => {
         <p className="text-lg font-semibold text-gray-700">
           मालमत्ता मालकी हक्क हस्तांतरण अर्ज
         </p>
-
-        <p className="text-sm text-gray-600">
-          Municipal Corporation / Municipal Council
-        </p>
-
-        <p className="text-sm text-gray-600">
-          महानगरपालिका / नगरपरिषद
-        </p>
       </CardHeader>
 
       <CardContent className="p-3 md:p-5">
@@ -857,50 +849,6 @@ const PropertyOwnershipTransferForm = () => {
 
             return (
               <Form className="space-y-5">
-
-                {/* APPLICATION DETAILS */}
-
-                <section className="overflow-hidden rounded-md border">
-                  <SectionHeader
-                    english="APPLICATION DETAILS"
-                    marathi="अर्जाचा तपशील"
-                  />
-
-                  <div className="bg-gray-50 px-4">
-
-                    <FieldPair
-                      label="Application Number (System Generated)"
-                      marathiLabel="अर्ज क्रमांक (प्रणालीद्वारे तयार)"
-                      name="applicationNumber"
-                      nameMr="applicationNumberMr"
-                      values={values}
-                      setFieldValue={setFieldValue}
-                      disabled
-                      translit="none"
-                    />
-
-                    <FieldPair
-                      label="Application Date"
-                      marathiLabel="अर्ज दिनांक"
-                      name="applicationDate"
-                      nameMr="applicationDateMr"
-                      values={values}
-                      setFieldValue={setFieldValue}
-                      type="date"
-                      translit="none"
-                    />
-
-                    <FieldPair
-                      label="ULB Name"
-                      marathiLabel="स्थानिक स्वराज्य संस्थेचे नाव"
-                      name="ulbName"
-                      nameMr="ulbNameMr"
-                      values={values}
-                      setFieldValue={setFieldValue}
-                    />
-
-                  </div>
-                </section>
 
                 {/* A. NEW OWNER DETAILS */}
 

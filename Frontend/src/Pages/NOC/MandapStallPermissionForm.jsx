@@ -503,12 +503,6 @@ const MandapStallPermissionForm = () => {
                             <p className="text-center text-base font-semibold text-gray-700">
                                 मंडप / स्टॉल उभारणी परवानगी अर्ज
                             </p>
-
-                            <p className="text-center text-sm font-medium text-gray-600">
-                                Municipal Corporation / Municipal Council
-                                {" | "}
-                                महानगरपालिका / नगरपरिषद
-                            </p>
                         </CardHeader>
 
                         <CardContent className="space-y-6 p-4 sm:p-5">

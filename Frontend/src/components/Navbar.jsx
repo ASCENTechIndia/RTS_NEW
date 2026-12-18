@@ -67,7 +67,7 @@ const NavbarContent = ({ withSidebar }) => {
     }, [ulbID, requestInitialized]);
 
     return (
-        <header className="sticky top-0 z-50 w-full border-b bg-[#184aa6] shadow-sm">
+        <header className="sticky top-0 z-50 w-full border-b bg-[#0E6E8C] shadow-sm">
             <div className="flex h-14 w-full items-center px-3 sm:h-18 sm:px-5">
                 <div className="flex w-full items-center justify-between gap-2 sm:gap-4">
                     <div className="flex gap-5">

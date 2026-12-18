@@ -317,11 +317,6 @@ const NewWaterConnectionForm = () => {
           <div className="mt-2 text-base">
             नवीन पाणी नळजोडणी व पाणी अनुपलब्धतेबाबत अर्ज
           </div>
-          <div className="mt-2 text-sm font-medium text-gray-600">
-            Municipal Corporation / Municipal Council
-            <br />
-            महानगरपालिका / नगरपरिषद
-          </div>
         </CardTitle>
       </CardHeader>
 

@@ -288,7 +288,7 @@ const LandingPage = () => {
                                             <span
                                                 className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
                                                     active
-                                                        ? "bg-[#184aa6] text-white"
+                                                        ? "bg-[#0E6E8C] text-white"
                                                         : "bg-gray-100 text-gray-500"
                                                 }`}
                                             >
@@ -299,7 +299,7 @@ const LandingPage = () => {
                                                 <p
                                                     className={`text-xs font-medium leading-5 ${
                                                         active
-                                                            ? "text-[#184aa6]"
+                                                            ? "text-[#0E6E8C]"
                                                             : "text-gray-700"
                                                     }`}
                                                 >
@@ -346,7 +346,7 @@ const LandingPage = () => {
                     <div className="space-y-4 p-3 sm:p-4">
                         <Card className="border-blue-100 shadow-sm">
                             <CardHeader className="pb-2">
-                                <CardTitle className="text-base text-[#184aa6]">
+                                <CardTitle className="text-base text-[#0E6E8C]">
                                     {selectedService?.name || "Select a service"}
                                 </CardTitle>
                             </CardHeader>
@@ -396,7 +396,7 @@ const LandingPage = () => {
                                                 key={document.id || index}
                                                 className="flex items-start gap-2 rounded-md border border-gray-100 bg-gray-50 px-3 py-2"
                                             >
-                                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#184aa6] text-[10px] font-bold text-white">
+                                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0E6E8C] text-[10px] font-bold text-white">
                                                     {index + 1}
                                                 </span>
 
@@ -428,7 +428,7 @@ const LandingPage = () => {
                                             >
                                                 <FileText
                                                     size={16}
-                                                    className="shrink-0 text-[#184aa6]"
+                                                    className="shrink-0 text-[#0E6E8C]"
                                                 />
 
                                                 <span className="min-w-0 flex-1 truncate text-xs text-gray-600">

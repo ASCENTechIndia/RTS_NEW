@@ -24,7 +24,7 @@
 //             icon: "error",
 //             title: "Validation Error",
 //             text: message,
-//             confirmButtonColor: "#184aa6",
+//             confirmButtonColor: "#0E6E8C",
 //         });
 //     };
 
@@ -84,7 +84,7 @@
 //                 text: `Hello ${loginData.user?.username || ""}`,
 //                 timer: 1200,
 //                 showConfirmButton: false,
-//                 confirmButtonColor: "#184aa6",
+//                 confirmButtonColor: "#0E6E8C",
 //             });
 
 //             navigate("/home");
@@ -97,7 +97,7 @@
 //                 // icon: "error",
 //                 title: "Login Failed",
 //                 text: errorMessage,
-//                 confirmButtonColor: "#184aa6",
+//                 confirmButtonColor: "#0E6E8C",
 //             });
 //         }
 //     };
@@ -117,13 +117,13 @@
 //                         animate={{ opacity: 1, scale: 1 }}
 //                         transition={{ delay: 0.1, type: "spring", stiffness: 180 }}
 //                         whileHover={{ scale: 1.08, rotate: 3 }}
-//                         className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-[#184aa6] to-blue-500 shadow-lg shadow-blue-500/30"
+//                         className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-linear-to-br from-[#0E6E8C] to-blue-500 shadow-lg shadow-blue-500/30"
 //                     >
 //                         <Building2 className="h-6 w-6 text-white" />
 //                     </motion.div>
 
 //                     <div className="mt-5 text-center">
-//                         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#184aa6]">RTS Portal</p>
+//                         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#0E6E8C]">RTS Portal</p>
 //                         <h1 className="mt-2 text-2xl font-bold text-slate-800 sm:text-3xl">Employee Login</h1>
 //                         <p className="mt-2 text-sm text-slate-500">Sign in to access your workspace</p>
 //                     </div>
@@ -138,7 +138,7 @@
 //                                 >
 //                                     <div className="grid gap-2">
 //                                         <div className="flex items-center gap-1">
-//                                             <UserIcon size={19} className="shrink-0 text-[#184aa6]"/>
+//                                             <UserIcon size={19} className="shrink-0 text-[#0E6E8C]"/>
 //                                             <Label text="User ID" required />
 //                                         </div>
 
@@ -152,7 +152,7 @@
 //                                                 placeholder="Enter your User ID"
 //                                                 autoComplete="username"
 //                                                 autoFocus
-//                                                 className="h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+//                                                 className="h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
 //                                             />
 //                                         </div>
 //                                     </div>
@@ -165,7 +165,7 @@
 //                                 >
 //                                     <div className="grid gap-2">
 //                                         <div className="flex items-center gap-1">
-//                                             <LockIcon size={19} className="shrink-0 text-[#184aa6]" />
+//                                             <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
 //                                             <Label text="Password" required />
 //                                         </div>
 
@@ -178,7 +178,7 @@
 //                                                 onChange={handleChange}
 //                                                 placeholder="Enter your password"
 //                                                 autoComplete="current-password"
-//                                                 className="h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+//                                                 className="h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
 //                                             />
 
 //                                             <button
@@ -186,7 +186,7 @@
 //                                                 onClick={() =>
 //                                                     setShowPassword((prev) => !prev)
 //                                                 }
-//                                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-[#184aa6]"
+//                                                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-[#0E6E8C]"
 //                                                 aria-label={showPassword ? "Hide password" : "Show password"}
 //                                             >
 //                                                 {showPassword ? (<EyeOff size={19} />) : (<Eye size={19} />)}
@@ -204,7 +204,7 @@
 //                                 >
 //                                     <Button
 //                                         type="submit"
-//                                         className="group h-11 w-full rounded-xl bg-linear-to-r from-[#184aa6] to-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-blue-700 hover:to-blue-500 hover:shadow-blue-500/40"
+//                                         className="group h-11 w-full rounded-xl bg-linear-to-r from-[#0E6E8C] to-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-blue-700 hover:to-blue-500 hover:shadow-blue-500/40"
 //                                     >
 //                                         Login
 //                                         <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
@@ -262,22 +262,22 @@ const FrmEmpLogin = () => {
         const captcha = values.securityCode?.trim();
 
         if (!userId) {
-            Swal.fire({ text: "Please enter User ID", confirmButtonColor: "#184aa6" });
+            Swal.fire({ text: "Please enter User ID", confirmButtonColor: "#0E6E8C" });
             return;
         }
 
         if (!password) {
-            Swal.fire({ text: "Please enter Password", confirmButtonColor: "#184aa6" });
+            Swal.fire({ text: "Please enter Password", confirmButtonColor: "#0E6E8C" });
             return;
         }
 
         if (!captcha) {
-            Swal.fire({ text: "Please enter Captcha", confirmButtonColor: "#184aa6" });
+            Swal.fire({ text: "Please enter Captcha", confirmButtonColor: "#0E6E8C" });
             return;
         }
 
         if (captcha !== captchaValue) {
-            Swal.fire({ text: "Invalid Captcha", confirmButtonColor: "#184aa6" });
+            Swal.fire({ text: "Invalid Captcha", confirmButtonColor: "#0E6E8C" });
             refreshCaptcha();
             return;
         }
@@ -307,7 +307,7 @@ const FrmEmpLogin = () => {
                 text: `Hello ${loginData.user?.username || ""}`,
                 timer: 1200,
                 showConfirmButton: false,
-                confirmButtonColor: "#184aa6"
+                confirmButtonColor: "#0E6E8C"
             });
 
             navigate("/home");
@@ -319,7 +319,7 @@ const FrmEmpLogin = () => {
 
             Swal.fire({
                 text: errorMessage,
-                confirmButtonColor: "#184aa6"
+                confirmButtonColor: "#0E6E8C"
             });
         }
     };
@@ -341,7 +341,7 @@ const FrmEmpLogin = () => {
                         animate={{ opacity: 1, scale: 1 }}
                         transition={{ delay: 0.1, type: "spring", stiffness: 180 }}
                         whileHover={{ scale: 1.08, rotate: 3 }}
-                        className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-[#184aa6] to-blue-500 shadow-lg shadow-blue-500/30"
+                        className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-linear-to-br from-[#0E6E8C] to-blue-500 shadow-lg shadow-blue-500/30"
                     >
                         <Building2 className="h-6 w-6 text-white" />
                     </motion.div>
@@ -356,7 +356,7 @@ const FrmEmpLogin = () => {
 
                                 <div className="grid gap-2">
                                     <div className="flex items-center gap-1">
-                                        <UserIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="User ID" required />
                                     </div>
 
@@ -372,13 +372,13 @@ const FrmEmpLogin = () => {
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck="false"
-                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6] ${touched.loginId && errors.loginId ? "border-red-400" : ""}`}
+                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginId && errors.loginId ? "border-red-400" : ""}`}
                                     />
                                 </div>
 
                                 <div className="grid gap-2">
                                     <div className="flex items-center gap-1">
-                                        <LockIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Password" required />
                                     </div>
 
@@ -396,13 +396,13 @@ const FrmEmpLogin = () => {
                                             autoCapitalize="none"
                                             spellCheck="false"
                                             style={{ WebkitTextSecurity: showPassword ? "none" : "disc" }}
-                                            className={`h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6] ${touched.loginSecret && errors.loginSecret ? "border-red-400" : ""}`}
+                                            className={`h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginSecret && errors.loginSecret ? "border-red-400" : ""}`}
                                         />
 
                                         <button
                                             type="button"
                                             onClick={() => setShowPassword(prev => !prev)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-[#184aa6]"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-[#0E6E8C]"
                                             aria-label={showPassword ? "Hide password" : "Show password"}
                                         >
                                             {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
@@ -413,7 +413,7 @@ const FrmEmpLogin = () => {
                                 <div className="grid gap-2">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-1">
-                                            <ShieldCheckIcon size={18} className="shrink-0 text-[#184aa6]" />
+                                            <ShieldCheckIcon size={18} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="Security Code" required />
                                         </div>
 
@@ -430,10 +430,10 @@ const FrmEmpLogin = () => {
                                             type="button"
                                             variant="outline"
                                             onClick={refreshCaptcha}
-                                            className="h-11 w-11 rounded-xl border-gray-300 bg-white/80 p-0 hover:border-[#184aa6] hover:bg-white"
+                                            className="h-11 w-11 rounded-xl border-gray-300 bg-white/80 p-0 hover:border-[#0E6E8C] hover:bg-white"
                                             title="Refresh security code"
                                         >
-                                            <RefreshCw size={17} className="text-[#184aa6]" />
+                                            <RefreshCw size={17} className="text-[#0E6E8C]" />
                                         </Button>
                                     </div>
 
@@ -449,13 +449,13 @@ const FrmEmpLogin = () => {
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck="false"
-                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6] ${touched.securityCode && errors.securityCode ? "border-red-400" : ""}`}
+                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.securityCode && errors.securityCode ? "border-red-400" : ""}`}
                                     />
                                 </div>
 
                                 <Button
                                     type="submit"
-                                    className="group h-11 w-full rounded-xl bg-linear-to-r from-[#184aa6] to-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-blue-700 hover:to-blue-500 hover:shadow-blue-500/40"
+                                    className="group h-11 w-full rounded-xl bg-linear-to-r from-[#0E6E8C] to-blue-500 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition-all hover:from-blue-700 hover:to-blue-500 hover:shadow-blue-500/40"
                                 >
                                     Login
                                     <ArrowRight className="ml-2 h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />

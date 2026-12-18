@@ -181,14 +181,14 @@ const Registration = () => {
             >
                 <div className="relative hidden shrink-0 overflow-hidden bg-[#bad2fa] lg:block lg:w-[30%]">
                     <div className="absolute -right-130 top-1/2 h-160 w-160 -translate-y-1/2 rounded-full bg-white" />
-                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#184aa6]">
+                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#0E6E8C]">
                         <img src="/login-label.png" alt="Login" className="h-16 w-16 object-contain shadow" />
                     </div>
                 </div>
 
                 <div className="z-10 w-full p-5 lg:w-[70%] lg:px-1.5 lg:py-5">
                     <div className="mb-5 text-center">
-                        <h1 className="text-2xl font-bold text-[#184aa6]">New User Registration</h1>
+                        <h1 className="text-2xl font-bold text-[#0E6E8C]">New User Registration</h1>
                         {/* <p className="mt-1 text-sm text-gray-500">New User Registration</p> */}
                     </div>
 
@@ -197,7 +197,7 @@ const Registration = () => {
                             <Form className="space-y-4">
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
                                     <div className="flex items-center gap-2">
-                                        <UserIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Name" required className="sm:w-52" />
                                         <span>:</span>
                                         <Input
@@ -210,14 +210,14 @@ const Registration = () => {
                                             }}
                                             placeholder="Enter name"
                                             autoComplete="name"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                         />
                                     </div>
                                 </motion.div>
 
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
                                     <div className="flex items-center gap-2">
-                                        <Mail size={19} className="shrink-0 text-[#184aa6]" />
+                                        <Mail size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Email" required className="sm:w-52" />
                                         <span>:</span>
                                         <Input
@@ -233,14 +233,14 @@ const Registration = () => {
                                             }}
                                             placeholder="Enter email"
                                             autoComplete="email"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                         />
                                     </div>
                                 </motion.div>
 
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
                                     <div className="flex items-center gap-2">
-                                        <ShieldCheckIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <ShieldCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Mobile No" required className="sm:w-52" />
                                         <span>:</span>
                                         <Input
@@ -256,14 +256,14 @@ const Registration = () => {
                                             }}
                                             placeholder="Enter mobile number"
                                             autoComplete="tel"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                         />
                                     </div>
                                 </motion.div>
 
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 }}>
                                     <div className="flex items-center gap-2">
-                                        <CalendarCheckIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                        <CalendarCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Date of Birth" required className="sm:w-52" />
                                         <span>:</span>
                                         <DatePicker
@@ -276,7 +276,7 @@ const Registration = () => {
 
                                 <motion.div className="flex items-center gap-2 w-full" initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }}
                                 >
-                                    <LockIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                    <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                     <Label text="Password" required className="sm:w-52" />
                                     <span>:</span>
                                     <Input
@@ -287,12 +287,12 @@ const Registration = () => {
                                         onChange={handleChange}
                                         placeholder="Enter password"
                                         autoComplete="new-password"
-                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                     />
                                 </motion.div>
 
                                 <motion.div className="flex gap-2 items-center" initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35 }}>
-                                    <LockIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                    <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                     <Label text="Confirm Password" required className="sm:w-52" />
                                     <span>:</span>
                                     <Input
@@ -303,7 +303,7 @@ const Registration = () => {
                                         onChange={handleChange}
                                         placeholder="Confirm password"
                                         autoComplete="new-password"
-                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]"
+                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
                                     />
                                 </motion.div>
 
@@ -311,7 +311,7 @@ const Registration = () => {
                                     <Button
                                         type="submit"
                                         disabled={loading}
-                                        className="h-11 rounded-xl bg-[#184aa6] px-7 text-sm font-semibold text-white shadow-md hover:bg-blue-900"
+                                        className="h-11 rounded-xl bg-[#0E6E8C] px-7 text-sm font-semibold text-white shadow-md hover:bg-blue-900"
                                     >
                                         {loading ? (
                                             <span className="flex items-center gap-2"><RefreshCWIcon size={16} />Registering...</span>

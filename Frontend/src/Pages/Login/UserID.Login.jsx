@@ -145,7 +145,7 @@ const Login = () => {
             <motion.div initial={{ opacity: 0, y: 25, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.45, ease: "easeOut" }} className="relative flex w-full max-w-3xl overflow-hidden rounded-3xl border border-gray-300 bg-white shadow-[0px_10px_30px_10px_rgba(0,0,0,0.15)]">
                 <div className="relative hidden shrink-0 overflow-hidden bg-[#bad2fa] lg:block lg:w-[30%]">
                     <div className="absolute -right-130 top-1/2 h-160 w-160 -translate-y-1/2 rounded-full bg-white" />
-                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#184aa6]">
+                    <div className="absolute left-14 top-1/2 z-20 flex h-32.5 w-32.5 -translate-y-1/2 items-center justify-center rounded-full border-10 border-white bg-[#0E6E8C]">
                         <img src="/login-label.png" alt="Login" className="h-16 w-16 object-contain shadow" />
                     </div>
                 </div>
@@ -156,39 +156,39 @@ const Login = () => {
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
-                                            <UserIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                            <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="Mobile Number" required className="sm:w-36" />
                                             <span>:</span>
                                         </div>
-                                        <Input id="mobile" name="mobile" type="tel" value={values.mobile} onChange={(e) => { const value = e.target.value.replace(/\D/g, ""); handleChange({ target: { name: "mobile", value } }); }} placeholder="Enter mobile number" autoComplete="tel" maxLength={10} onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]" />
+                                        <Input id="mobile" name="mobile" type="tel" value={values.mobile} onChange={(e) => { const value = e.target.value.replace(/\D/g, ""); handleChange({ target: { name: "mobile", value } }); }} placeholder="Enter mobile number" autoComplete="tel" maxLength={10} onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
                                     </div>
                                 </motion.div>
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
-                                            <LockIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                            <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="Password" required className="sm:w-36" />
                                             <span>:</span>
                                         </div>
-                                        <Input id="in_password" name="in_password" type="password" value={values.in_password} onChange={handleChange} placeholder="Enter password" autoComplete="current-password" onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]" />
+                                        <Input id="in_password" name="in_password" type="password" value={values.in_password} onChange={handleChange} placeholder="Enter password" autoComplete="current-password" onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
                                     </div>
                                 </motion.div>
                                 <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
-                                            <ShieldCheckIcon size={19} className="shrink-0 text-[#184aa6]" />
+                                            <ShieldCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="CAPTCHA" required className="sm:w-36" />
                                             <span>:</span>
                                         </div>
                                         {/* <div className="flex flex-1 gap-2"> */}
-                                        {/* <div className="flex h-11 flex-1 select-none items-center justify-center overflow-hidden rounded-xl border border-gray-300 bg-gray-100 font-mono text-lg font-bold tracking-[5px] text-[#184aa6]">{captchaValue}</div> */}
+                                        {/* <div className="flex h-11 flex-1 select-none items-center justify-center overflow-hidden rounded-xl border border-gray-300 bg-gray-100 font-mono text-lg font-bold tracking-[5px] text-[#0E6E8C]">{captchaValue}</div> */}
                                         <Input value={captchaValue} readOnly className="w-full  cursor-none bg-[#d7e2f8] border-0" />
                                         <Button type="button" variant="outline" onClick={refreshCaptcha} title="Refresh CAPTCHA"><RefreshCWIcon size={17} /></Button>
                                         {/* </div> */}
                                     </div>
-                                    <Input id="captcha" name="captcha" value={values.captcha} onChange={handleChange} placeholder="Enter CAPTCHA" autoComplete="off" onCopy={blockClipboard} onPaste={blockClipboard} className="mt-2 h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#184aa6] focus-visible:ring-[#184aa6]" />
+                                    <Input id="captcha" name="captcha" value={values.captcha} onChange={handleChange} placeholder="Enter CAPTCHA" autoComplete="off" onCopy={blockClipboard} onPaste={blockClipboard} className="mt-2 h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
                                 </motion.div>
-                                <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl bg-[#184aa6] text-sm font-semibold text-white shadow-md hover:bg-blue-900">
+                                <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl bg-[#0E6E8C] text-sm font-semibold text-white shadow-md hover:bg-blue-900">
                                     {loading ? <span className="flex items-center gap-2"><RefreshCWIcon size={16} />Logging in...</span> : "Login"}
                                 </Button>
                                 {error && <motion.div initial={{ opacity: 0, y: -5 }} animate={{ opacity: 1, y: 0 }} className="text-center text-sm font-medium text-red-600 underline">{error}</motion.div>}
@@ -217,7 +217,7 @@ const Login = () => {
                                     </Button>
                                 </div>
                                 <div className="flex items-center justify-center">
-                                    <Button type="button" variant="outline" onClick={() => navigate("/otp-login", { state: { ulbId, deptId, serviceId, serviceName, serviceRate, serviceUrl, userId: applicationState.userId || sessionStorage.getItem("userId") || "SMCTT" } })} className="h-9 rounded-lg border-[#184aa6] px-3 text-[#184aa6] hover:bg-[#184aa6] hover:text-white">Login With OTP</Button>
+                                    <Button type="button" variant="outline" onClick={() => navigate("/otp-login", { state: { ulbId, deptId, serviceId, serviceName, serviceRate, serviceUrl, userId: applicationState.userId || sessionStorage.getItem("userId") || "SMCTT" } })} className="h-9 rounded-lg border-[#0E6E8C] px-3 text-[#0E6E8C] hover:bg-[#0E6E8C] hover:text-white">Login With OTP</Button>
                                 </div>
                             </Form>
                         )}

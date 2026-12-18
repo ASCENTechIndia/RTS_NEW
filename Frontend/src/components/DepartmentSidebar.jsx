@@ -46,7 +46,7 @@ const DepartmentSidebar = ({ items = [], selectedId, onSelect, title = "DEPARTME
                 if (state === "collapsed") { toggleSidebar() }
             }}
         >
-            <SidebarHeader className="border-b bg-[#184aa6]">
+            <SidebarHeader className="border-b bg-[#0E6E8C]">
                 <div className="flex items-center gap-2 px-1 py-3">
                     <div className="flex h-8 w-6 shrink-0 items-center justify-center rounded-lg bg-white"><HeaderIcon size={16} /></div>
                     {state === "expanded" && (<div className="min-w-0"><p className="truncate text-xs font-bold text-white">{title}</p></div>)}
@@ -67,7 +67,7 @@ const DepartmentSidebar = ({ items = [], selectedId, onSelect, title = "DEPARTME
                                         tooltip={item.name || item.title}
                                         isActive={isActive}
                                         onClick={() => handleItemClick(item)}
-                                        className={`h-10 rounded-md ${isActive ? "bg-[#184aa6]! text-white! hover:bg-[#123d89] hover:text-white" : "hover:bg-blue-50 hover:text-[#184aa6]"}`}
+                                        className={`h-10 rounded-md ${isActive ? "bg-[#0E6E8C]! text-white! hover:bg-[#123d89] hover:text-white" : "hover:bg-blue-50 hover:text-[#0E6E8C]"}`}
                                     >
                                         <Icon size={17} />
                                         <span className="truncate">{item.name || item.title}</span>
@@ -96,7 +96,7 @@ const DepartmentSidebar = ({ items = [], selectedId, onSelect, title = "DEPARTME
                                                             onClick={() =>
                                                                 handleChildClick(item, child)
                                                             }
-                                                            className={`cursor-pointer ${childActive ? "bg-blue-50 text-[#184aa6]" : "hover:bg-blue-50 hover:text-[#184aa6]"}`}
+                                                            className={`cursor-pointer ${childActive ? "bg-blue-50 text-[#0E6E8C]" : "hover:bg-blue-50 hover:text-[#0E6E8C]"}`}
                                                         >
                                                             {/* <Circle size={7} className="shrink-0"/> */}
                                                             <span className="truncate"> {child.name || child.title}</span>

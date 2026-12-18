@@ -13,7 +13,7 @@ const EmployeeNavbar = () => {
     };
 
     return (
-        <header className="sticky top-0 z-50 w-full border-b border-blue-800/30 bg-[#184aa6] shadow-sm">
+        <header className="sticky top-0 z-50 w-full border-b border-blue-800/30 bg-[#0E6E8C] shadow-sm">
             <div className="flex h-18 w-full items-center px-3 sm:px-4">
                 <div className="flex w-full items-center justify-between">
                     <div className="flex flex-1 items-center gap-2">
@@ -44,7 +44,7 @@ const EmployeeNavbar = () => {
                             </PopoverTrigger>
 
                             <PopoverContent align="end" sideOffset={10} className="w-64 p-0">
-                                {/* <div className="border-b bg-[#184aa6] px-4 py-4">
+                                {/* <div className="border-b bg-[#0E6E8C] px-4 py-4">
                                     <div className="flex items-center gap-3">
                                         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15">
                                             <User size={18} className="text-white"/>
@@ -60,7 +60,7 @@ const EmployeeNavbar = () => {
 
                                 <div className="space-y-1 cursor-none p-3">
                                     <div className="flex items-center gap-3 rounded-md hover:bg-blue-50">
-                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-[#184aa6]">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-[#0E6E8C]">
                                             <Clock3 size={16} />
                                         </div>
 
@@ -71,7 +71,7 @@ const EmployeeNavbar = () => {
                                     </div>
 
                                     <div className="flex items-center gap-3 rounded-md hover:bg-blue-50">
-                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-[#184aa6]">
+                                        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-blue-50 text-[#0E6E8C]">
                                             <History size={16} />
                                         </div>
 

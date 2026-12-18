@@ -1,3 +1,5 @@
+/* RTS v4 skin fonts: Inter (Latin) + Mukta (Devanagari) */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Mukta:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
@@ -5,13 +7,10 @@
 
 @custom-variant dark (&:is(.dark *));
 
-* {
-  font-family: "Poppins", sans-serif;
-}
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Inter', 'Mukta', 'Geist Variable', system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -53,38 +52,53 @@
 }
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --background: #F3F7FA;
+    --foreground: #0F172A;
+    --card: #FFFFFF;
+    --card-foreground: #0F172A;
+    --popover: #FFFFFF;
+    --popover-foreground: #0F172A;
+    --primary: #0E6E8C;
+    --primary-foreground: #FFFFFF;
+    --secondary: #E6F3F6;
+    --secondary-foreground: #0B4F66;
+    --muted: #F1F5F9;
+    --muted-foreground: #64748B;
+    --accent: #E6F6F4;
+    --accent-foreground: #0B4F66;
+    --destructive: #DC2626;
+    --border: #DCE6EC;
+    --input: #CBD5E1;
+    --ring: #0E6E8C;
+    --chart-1: #0E6E8C;
+    --chart-2: #14B8A6;
+    --chart-3: #0B4F66;
+    --chart-4: #5EAFC4;
+    --chart-5: #94A3B8;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: #FFFFFF;
+    --sidebar-foreground: #0F172A;
+    --sidebar-primary: #0E6E8C;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E6F3F6;
+    --sidebar-accent-foreground: #0B4F66;
+    --sidebar-border: #DCE6EC;
+    --sidebar-ring: #0E6E8C;
+
+    /* RTS v4 design tokens */
+    --rts-primary: #0E6E8C;
+    --rts-primary-dark: #0B4F66;
+    --rts-primary-deep: #083E52;
+    --rts-accent: #14B8A6;
+    --rts-tint: #E6F3F6;
+    --rts-mr-bg: #F2FAF9;
+    --rts-mr-border: #C9E7E2;
+    --rts-page: #F3F7FA;
+    --rts-line: #E2EAF0;
+    --rts-text: #1E293B;
+    --rts-text-soft: #475569;
+    --rts-gradient: linear-gradient(100deg, #0B4F66 0%, #0E6E8C 55%, #138A9C 100%);
+    --rts-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.06);
 }
 
 .dark {
@@ -133,3 +147,552 @@
     }
 }
 
+
+/* =====================================================================
+   RTS v4 SKIN  (Drainage_Connection_Form_Mockup_v4)
+   ---------------------------------------------------------------------
+   Written outside any @layer on purpose: un-layered CSS beats Tailwind
+   utilities, so the pages get the new look without editing their JSX.
+   Sections:
+     1. Base typography
+     2. Legacy brand colours -> v4 teal
+     3. Top bar (Navbar) and page background
+     4. Form card + hero header
+     5. Bilingual section bars
+     6. Field rows, labels, inputs
+     7. Radio pills, checkbox, declaration / affidavit blocks
+     8. Action bar and buttons
+   ===================================================================== */
+
+/* 1. Base typography ------------------------------------------------- */
+html,
+body {
+  font-family: var(--font-sans);
+  color: var(--rts-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+input,
+textarea,
+select,
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: rgba(14, 110, 140, 0.18);
+}
+
+/* 2. Legacy brand colours -> v4 teal ---------------------------------- */
+.text-\[\#083c76\] { color: var(--rts-primary-dark); }
+.text-\[\#0E6E8C\] { color: var(--rts-primary); }
+.bg-\[\#0E6E8C\],
+.bg-\[\#0E6E8C\]\! { background-color: var(--rts-primary) !important; }
+.bg-\[\#083c76\] { background-color: var(--rts-primary-dark); }
+.bg-\[\#080080\] { background: var(--rts-gradient); }
+.bg-\[\#bad2fa\] { background-color: #CFE9EF; }
+.bg-\[\#d7e2f8\] { background-color: var(--rts-tint); }
+.border-\[\#0E6E8C\] { border-color: var(--rts-primary); }
+.ring-\[\#0E6E8C\] { --tw-ring-color: var(--rts-primary); }
+.from-\[\#0E6E8C\] { --tw-gradient-from: var(--rts-primary); }
+
+.hover\:bg-blue-900:hover,
+.hover\:bg-\[\#062d5a\]:hover,
+.hover\:bg-\[\#123d89\]:hover { background-color: var(--rts-primary-deep); }
+.hover\:bg-blue-50:hover { background-color: var(--rts-tint); }
+.hover\:text-\[\#0E6E8C\]:hover { color: var(--rts-primary); }
+.focus-visible\:border-\[\#0E6E8C\]:focus-visible { border-color: var(--rts-primary); }
+.focus-visible\:ring-\[\#0E6E8C\]:focus-visible { --tw-ring-color: rgba(14, 110, 140, 0.25); }
+
+/* 3. Top bar and page background ------------------------------------- */
+.bg-\[\#f4f7fb\] { background-color: var(--rts-page); }
+
+header.bg-\[\#0E6E8C\] {
+  background: var(--rts-gradient) !important;
+  border-bottom: 0;
+  box-shadow: 0 2px 10px rgba(8, 62, 82, 0.18);
+}
+
+header.bg-\[\#0E6E8C\] h1 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* 4. Form card + hero header ----------------------------------------- */
+[data-slot="card"]:has(> [data-slot="card-header"].bg-white) {
+  border-radius: 16px;
+  box-shadow: var(--rts-shadow);
+  --tw-ring-color: var(--rts-line);
+}
+
+[data-slot="card"]:has(> [data-slot="card-header"].bg-white) {
+  padding-top: 0;
+}
+
+/* The page title block becomes the teal hero band of v4 */
+[data-slot="card-header"].bg-white {
+  background: var(--rts-gradient);
+  border-bottom: 0;
+  border-radius: 16px 16px 0 0;
+  padding: 22px 24px 20px;
+  gap: 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+[data-slot="card-header"].bg-white::after {
+  /* soft accent glow on the right, as in the mockup */
+  content: "";
+  position: absolute;
+  right: -80px;
+  top: -120px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.35), transparent 65%);
+  pointer-events: none;
+}
+
+[data-slot="card-header"].bg-white > * {
+  position: relative;
+  z-index: 1;
+  text-align: left;
+}
+
+[data-slot="card-header"] [data-slot="card-title"] {
+  color: #FFFFFF;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+[data-slot="card-header"] p {
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+[data-slot="card-header"] p + p {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+[data-slot="card-content"].space-y-6 {
+  padding: 18px 20px 20px;
+}
+
+[data-slot="card-content"].space-y-6 > :not(:last-child) {
+  margin-bottom: 14px;
+}
+
+[data-slot="card-content"].space-y-6 > * + * {
+  margin-top: 0;
+}
+
+/* Section cards */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border).rounded-md.border {
+  border-radius: 12px;
+  border-color: var(--rts-line);
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+/* 5. Bilingual section bars ------------------------------------------ */
+[data-slot="card"] .grid.bg-\[\#eef4fb\] {
+  background: var(--rts-gradient);
+  border-bottom: 0;
+  padding: 10px 16px;
+  column-gap: 32px;
+}
+
+[data-slot="card"] .grid.bg-\[\#eef4fb\] > h3 {
+  color: #FFFFFF;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+[data-slot="card"] .grid.bg-\[\#eef4fb\] > h3:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+[data-slot="card"] .grid.bg-\[\#eef4fb\] > h3:nth-child(2) {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  [data-slot="card"] .grid.bg-\[\#eef4fb\] > h3:nth-child(2) {
+    border-left: 1px solid rgba(255, 255, 255, 0.28);
+    padding-left: 16px;
+    margin-left: -16px;
+  }
+}
+
+/* Sub-headings that are not two-column bars */
+[data-slot="card"] .bg-\[\#eef4fb\]:not(.grid) {
+  background: var(--rts-tint);
+  color: var(--rts-primary-dark);
+  border-color: var(--rts-line);
+}
+
+/* 6. Field rows, labels, inputs -------------------------------------- */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) > .bg-gray-50 {
+  background: #FFFFFF;
+}
+
+/* Each English | Marathi row */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.md\:grid-cols-2:is(.py-3, .py-4):not(.bg-\[\#eef4fb\]):not(.bg-gray-100):not(.pb-3) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  column-gap: 32px;
+  row-gap: 8px;
+  border-color: #EEF2F6;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.md\:grid-cols-2:is(.py-3, .py-4):not(.bg-\[\#eef4fb\]):not(.bg-gray-100):not(.pb-3):last-child {
+  border-bottom: 0;
+}
+
+@media (min-width: 768px) {
+  [data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.md\:grid-cols-2:is(.py-3, .py-4):not(.bg-\[\#eef4fb\]):not(.bg-gray-100):not(.pb-3) > :nth-child(2) {
+    border-left: 1px solid #EEF2F6;
+    padding-left: 16px;
+    margin-left: -16px;
+  }
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .space-y-2 > :not(:last-child),
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .min-w-0.space-y-2 > :not(:last-child) {
+  margin-bottom: 6px;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .space-y-2 > * + * {
+  margin-top: 0;
+}
+
+/* Labels */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) label.text-gray-800,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .space-y-2 > label {
+  width: auto;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--rts-text);
+  white-space: normal;
+}
+
+[data-slot="card"] .text-red-500 {
+  color: #E11D48;
+}
+
+/* Text inputs, selects and textareas */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]:not([type="radio"]):not([type="checkbox"]):not([type="file"]),
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"],
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) select {
+  height: 34px;
+  border: 1px solid #D5DEE6;
+  border-radius: 8px;
+  background-color: #FFFFFF;
+  padding: 0 11px;
+  font-size: 0.8125rem;
+  color: var(--rts-text);
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"] {
+  height: auto;
+  min-height: 64px;
+  padding: 8px 11px;
+  line-height: 1.55;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]::placeholder,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"]::placeholder {
+  color: #94A3B8;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]:hover:not(:disabled):not(:focus),
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"]:hover:not(:disabled):not(:focus) {
+  border-color: #B6C6D2;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]:focus,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]:focus-visible,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"]:focus,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"]:focus-visible,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) select:focus {
+  outline: none;
+  border-color: var(--rts-primary);
+  box-shadow: 0 0 0 3px rgba(14, 110, 140, 0.15);
+}
+
+/* System-generated / locked fields */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"]:disabled,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"][readonly],
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="textarea"]:disabled {
+  opacity: 1;
+  background-color: #F4F7F9;
+  border: 1px solid #E2E8F0;
+  color: #64748B;
+  cursor: not-allowed;
+}
+
+/* Marathi (right) column: soft teal "auto-converted" look */
+@media (min-width: 768px) {
+  [data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.md\:grid-cols-2 > :nth-child(2) [data-slot="input"]:not([type="radio"]):not([type="checkbox"]):not([type="file"]):not(:disabled),
+  [data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.md\:grid-cols-2 > :nth-child(2) [data-slot="textarea"]:not(:disabled) {
+    background-color: var(--rts-mr-bg);
+    border-color: var(--rts-mr-border);
+  }
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"][type="file"] {
+  height: 34px;
+  border: 1px dashed #B6C6D2;
+  border-radius: 8px;
+  background: #FAFCFD;
+  font-size: 0.8125rem;
+  padding: 4px 8px;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [data-slot="input"][type="file"]::file-selector-button {
+  color: var(--rts-primary);
+  font-weight: 600;
+}
+
+/* Invalid state */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) [aria-invalid="true"] {
+  border-color: #E11D48 !important;
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12) !important;
+}
+
+/* 7. Radio pills, checkbox, declaration / affidavit blocks ------------ */
+input[type="radio"],
+input[type="checkbox"] {
+  accent-color: var(--rts-primary);
+}
+
+/* Radio options as pill buttons */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.gap-5.pt-2 {
+  gap: 8px;
+  padding-top: 0;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.gap-5.pt-2 > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px 0 10px;
+  border: 1px solid #D5DEE6;
+  border-radius: 999px;
+  background: #FFFFFF;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--rts-text-soft);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.gap-5.pt-2 > label:hover {
+  border-color: #9EC5D2;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.gap-5.pt-2 > label:has(input:checked) {
+  border-color: var(--rts-primary);
+  background: var(--rts-tint);
+  color: var(--rts-primary-dark);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(14, 110, 140, 0.10);
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.gap-5.pt-2 input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+/* Checkbox (shadcn) */
+[data-slot="checkbox"] {
+  border-color: #B6C6D2;
+  border-radius: 4px;
+}
+
+[data-slot="checkbox"][data-state="checked"],
+[data-slot="checkbox"][data-checked] {
+  background-color: var(--rts-primary);
+  border-color: var(--rts-primary);
+  color: #FFFFFF;
+}
+
+/* Declaration / undertaking text blocks */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .rounded-md.bg-gray-50.p-3,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .rounded-md.bg-white.p-3,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .rounded-md.bg-gray-100.p-3 {
+  background: transparent;
+  border-radius: 0;
+  padding: 8px 4px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--rts-text-soft);
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .rounded-md.bg-gray-50.p-3.font-medium,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .rounded-md.bg-gray-100.p-3.font-medium {
+  color: var(--rts-text);
+  font-weight: 600;
+}
+
+/* Affidavit numbered rows */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.border-b.pb-3.md\:grid-cols-2 {
+  border-color: #EEF2F6;
+  column-gap: 32px;
+  padding-bottom: 6px;
+}
+
+@media (min-width: 768px) {
+  [data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.border-b.pb-3.md\:grid-cols-2 > :nth-child(2),
+  [data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.gap-4.p-4.md\:grid-cols-2 > :nth-child(even) {
+    border-left: 1px solid #EEF2F6;
+    padding-left: 16px;
+    margin-left: -16px;
+  }
+}
+
+/* "I accept the declaration" box */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.items-start.gap-3.rounded-md.border.p-4 {
+  background: var(--rts-mr-bg);
+  border-color: var(--rts-mr-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.items-start.gap-3.rounded-md.border.p-4 label,
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.items-start.gap-3.rounded-md.border.p-4 .text-sm {
+  color: var(--rts-primary-dark);
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+/* 8. Action bar and buttons ------------------------------------------ */
+[data-slot="card"] .flex.flex-wrap.justify-center.gap-3.pt-3 {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rts-line);
+}
+
+[data-slot="button"] {
+  border-radius: 8px;
+  font-weight: 600;
+}
+
+[data-slot="button"]:active {
+  transform: scale(0.97);
+}
+
+[data-slot="button"][data-variant="default"] {
+  background-color: var(--rts-primary);
+  box-shadow: 0 1px 2px rgba(8, 62, 82, 0.2), 0 4px 10px rgba(14, 110, 140, 0.18);
+}
+
+[data-slot="button"][data-variant="default"]:hover {
+  background-color: var(--rts-primary-deep);
+}
+
+[data-slot="button"][data-variant="outline"] {
+  border-color: #CBD5E1;
+  color: var(--rts-text);
+  background: #FFFFFF;
+}
+
+[data-slot="button"][data-variant="outline"]:hover {
+  border-color: var(--rts-primary);
+  color: var(--rts-primary-dark);
+  background: var(--rts-tint);
+}
+
+[data-slot="card"] .flex.flex-wrap.justify-center.gap-3.pt-3 [data-slot="button"] {
+  height: 38px;
+  padding: 0 18px;
+}
+
+/* Scrollbars match the theme */
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--rts-primary);
+}
+
+/* Radio options on every form page: pill style, whatever the wrapper */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) label:has(> input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px 0 10px;
+  border: 1px solid #D5DEE6;
+  border-radius: 999px;
+  background: #FFFFFF;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--rts-text-soft);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) label:has(> input[type="radio"]:checked) {
+  border-color: var(--rts-primary);
+  background: var(--rts-tint);
+  color: var(--rts-primary-dark);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px rgba(14, 110, 140, 0.10);
+}
+
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) label > input[type="radio"] {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+}
+
+/* Bordered radio boxes become a plain row of pills */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .flex.flex-wrap.rounded-md.border.bg-white.p-3:has(input[type="radio"]) {
+  border: 0;
+  padding: 0;
+  gap: 8px;
+  background: transparent;
+}
+
+/* Grey two-column sub-heading bars */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) .grid.bg-gray-100.md\:grid-cols-2 {
+  background: var(--rts-tint);
+  color: var(--rts-primary-dark);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  border-color: var(--rts-line);
+}
+
+/* Card header without a bottom border (two pages) still gets the hero band */
+[data-slot="card-header"].bg-white:not(.border-b) {
+  margin-bottom: 4px;
+}
+
+/* Rows without a divider class still get the hairline between rows */
+[data-slot="card"] :is(section, div.overflow-hidden.rounded-md.border) > .bg-gray-50 > .grid:is(.py-3, .py-4) + .grid:is(.py-3, .py-4) {
+  border-top: 1px solid #EEF2F6;
+}
+
+/* Sub-lines placed inside the card title (some pages) */
+[data-slot="card-header"].bg-white [data-slot="card-title"] > div {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+[data-slot="card-header"].bg-white [data-slot="card-title"] > div.text-gray-600 {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.8125rem;
+}

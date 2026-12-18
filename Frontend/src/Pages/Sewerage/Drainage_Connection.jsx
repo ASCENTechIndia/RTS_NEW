@@ -258,44 +258,6 @@ const DrainageConnectionForm = () => {
 
                         <CardContent className="space-y-6 p-4 sm:p-5">
 
-                            {/* Application Details */}
-                            {/* <section className="overflow-hidden rounded-md border">
-                                <SectionHeader
-                                    english="APPLICATION DETAILS"
-                                    marathi="अर्जाचा तपशील"
-                                />
-
-                                <div className="px-4">
-                                    <FieldPair
-                                        label="Application Number (System Generated)"
-                                        marathiLabel="अर्ज क्रमांक (प्रणालीद्वारे तयार)"
-                                        name="applicationNumber"
-                                        nameMr="applicationNumber"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                        disabled
-                                    />
-
-                                    <FieldPair
-                                        label="Application Date"
-                                        marathiLabel="अर्ज दिनांक"
-                                        name="applicationDate"
-                                        nameMr="applicationDate"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                        type="date"
-                                    />
-
-                                    <FieldPair
-                                        label="ULB Name"
-                                        marathiLabel="स्थानिक स्वराज्य संस्थेचे नाव"
-                                        name="ulbName"
-                                        nameMr="ulbNameMr"
-                                        values={values}
-                                        setFieldValue={setFieldValue}
-                                    />
-                                </div>
-                            </section> */}
 
                             {/* Owner Details */}
                             <section className="overflow-hidden rounded-md border">
