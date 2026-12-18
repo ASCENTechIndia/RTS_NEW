@@ -2,15 +2,21 @@ const asyncHandler = require("../../../libs/asyncHandler");
 const { ok } = require("../../../libs/response");
 const service = require("./FrmNewTaxAssesment.service");
 
-const createNewTaxAsses = asyncHandler(async (req, res) => {
-  const data = await service.submitNewTaxAssessmentService(req.body);
-  return ok(res, data);
+const submitNewPropertyTaxAssessment = asyncHandler(async (req, res) => {
+  const payload = {
+    ...req.body,
+    submittedBy: req.user?.id || null,
+  };
+
+  const result = await service.submitNewPropertyTaxAssessmentService(payload);
+
+  return ok(
+    res,
+    result,
+    "New Property Tax Assessment application submitted successfully"
+  );
 });
 
-const getWardsByUlb = asyncHandler(async (req, res) => {
-  const { ulbid } = req.body;
-  const data = await service.getWardsByUlbService(ulbid);
-  return ok(res, data);
-});
-
-module.exports = { createNewTaxAsses, getWardsByUlb };
+module.exports = {
+  submitNewPropertyTaxAssessment,
+};

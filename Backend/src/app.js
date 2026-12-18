@@ -68,13 +68,17 @@ app.use("/api/admin", adminRoutes);
 
 
 // Property
-app.use("/api/FrmAssessmentCerti", require("./modules/Property/FrmAssessmentCerti/FrmAssessmentCerti.routes"));
-app.use("/api/FrmPropertyTransfer", require("./modules/Property/FrmPropertyTransfer/FrmPropertyTransfer.routes"));
-app.use("/api/FrmRebateTax", require("./modules/Property/FrmRebateTax/FrmRebateTax.routes"));
-app.use("/api/FrmNoDuesCerti", require("./modules/Property/FrmNoDuesCerti/FrmNoDuesCerti.routes"));
 app.use("/api/FrmNewTaxAssesment", require("./modules/Property/FrmNewTaxAssesment/FrmNewTaxAssesment.route"));
-app.use("/api/FrmPropertyAppel", require("./modules/Property/FrmPropertyAppel/FrmPropertyAppel.route"));
-app.use("/api/FrmAfterTransactionTMC", require("./modules/Property/FrmAfterTransactionTMC/FrmAfterTransactionTMC.routes"))
+app.use("/api/PropertyDemolitionPermission", require("./modules/Property/PropertyDemolitionPermission/PropertyDemolitionPermission.routes"));
+app.use("/api/PropertyOwnershipTransfer", require("./modules/Property/PropertyOwnershipTransfer/PropertyOwnershipTransfer.routes"));
+app.use("/api/PropertyTaxExemption", require("./modules/Property/PropertyTaxExemption/PropertyTaxExemption.routes"));
+app.use("/api/PropertyTaxReassessment", require("./modules/Property/PropertyTaxReassessment/PropertyTaxReassessment.routes"));
+app.use("/api/UnoccupiedPropertyTaxExemption", require("./modules/Property/UnoccupiedPropertyTaxExemption/UnoccupiedPropertyTaxExemption.routes"));
+app.use("/api/PropertyDemolitionPermission", require("./modules/Property/PropertyDemolitionPermission/PropertyDemolitionPermission.routes"));
+app.use("/api/PropertyOwnershipTransfer", require("./modules/Property/PropertyOwnershipTransfer/PropertyOwnershipTransfer.routes"));
+app.use("/api/PropertyTaxExemption", require("./modules/Property/PropertyTaxExemption/PropertyTaxExemption.routes"));
+app.use("/api/PropertyTaxReassessment", require("./modules/Property/PropertyTaxReassessment/PropertyTaxReassessment.routes"));
+app.use("/api/UnoccupiedPropertyTaxExemption", require("./modules/Property/UnoccupiedPropertyTaxExemption/UnoccupiedPropertyTaxExemption.routes"));
 
 
 app.use(errorMiddleware);
