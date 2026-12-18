@@ -1,8 +1,9 @@
-const jwt = require("jsonwebtoken");
-const { AppError } = require("../libs/errors");
-const { JWT_SECRET } = require("../config/env");
 
-module.exports = function auth(allowedRoles = null) {
+import jwt from "jsonwebtoken";
+import { AppError } from "../libs/errors.js";
+import { JWT_SECRET } from "../config/env.js";
+
+export default function auth(allowedRoles = null) {
   return async (req, res, next) => {
     try {
       const authHeader = req.headers.authorization || "";
@@ -12,13 +13,16 @@ module.exports = function auth(allowedRoles = null) {
       }
 
       const token = authHeader.substring(7).trim();
-      if (!token) throw new AppError("Authorization token missing", 401);
 
+      if (!token) {
+        throw new AppError("Authorization token missing", 401);
+      }
 
       let decoded;
+
       try {
         decoded = jwt.verify(token, JWT_SECRET);
-      } catch (e) {
+      } catch (error) {
         throw new AppError("Invalid or expired token", 401);
       }
 
@@ -30,15 +34,22 @@ module.exports = function auth(allowedRoles = null) {
       // ✅ Role Guard
       if (Array.isArray(allowedRoles) && allowedRoles.length > 0) {
         const userRoles = decoded.roles || decoded.role || [];
-        const rolesArr = Array.isArray(userRoles) ? userRoles : [userRoles];
+        const rolesArr = Array.isArray(userRoles)
+          ? userRoles
+          : [userRoles];
 
-        const hasAccess = rolesArr.some((r) => allowedRoles.includes(r));
-        if (!hasAccess) throw new AppError("Forbidden", 403);
+        const hasAccess = rolesArr.some((role) =>
+          allowedRoles.includes(role)
+        );
+
+        if (!hasAccess) {
+          throw new AppError("Forbidden", 403);
+        }
       }
 
       return next();
-    } catch (err) {
-      return next(err);
+    } catch (error) {
+      return next(error);
     }
   };
-};
+}

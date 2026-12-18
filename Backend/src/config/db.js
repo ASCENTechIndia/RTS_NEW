@@ -1,19 +1,23 @@
-const oracledb = require("oracledb");
 
-async function getConnectionTMC() {
+import oracledb from "oracledb";
+
+import {
+  DB_USER,
+  DB_PASSWORD,
+  DB_CONNECT_STRING_TMC,
+} from "./env.js";
+
+export async function getConnectionTMC() {
   try {
     const connection = await oracledb.getConnection({
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      connectString: process.env.DB_CONNECT_STRING_TMC,
+      user: DB_USER,
+      password: DB_PASSWORD,
+      connectString: DB_CONNECT_STRING_TMC,
     });
 
     return connection;
-  } catch (err) {
-    console.error("Oracle DB connection error:", err);
-    throw err;
+  } catch (error) {
+    console.error("Oracle DB connection error:", error);
+    throw error;
   }
 }
-
-
-module.exports = { getConnectionTMC};

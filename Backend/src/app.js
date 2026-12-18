@@ -1,34 +1,39 @@
-// src/app.js
-const express = require("express");
-const cors = require("cors");
-const helmet = require("helmet");
-const morgan = require("morgan");
-const cookieParser = require("cookie-parser");
-const { NODE_ENV } = require("./config/env");
-const errorMiddleware = require("./middlewares/error.middleware");
-const { rateLimitMiddleware } = require("./middlewares/rateLimit.middleware");
-const requestLogger = require("./middlewares/requestLogger.middleware");
-const authRoutes = require("./modules/auth/auth.routes");
-const adminRoutes = require("./modules/admin/admin.routes");
-const healthRoutes = require("./routes/health.routes");
-const path = require("path");
 
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import morgan from "morgan";
+import cookieParser from "cookie-parser";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { NODE_ENV } from "./config/env.js";
+import errorMiddleware from "./middlewares/error.middleware.js";
+import { rateLimitMiddleware } from "./middlewares/rateLimit.middleware.js";
+import requestLogger from "./middlewares/requestLogger.middleware.js";
+
+import authRoutes from "./modules/auth/auth.routes.js";
+import adminRoutes from "./modules/admin/admin.routes.js";
+import healthRoutes from "./routes/health.routes.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 
-// trust proxy (important for rate-limit & IP)
+// Trust proxy
 app.set("trust proxy", 1);
 
-// security & parsing
-// app.use(cors({ origin: NODE_ENV === "production" ? ["https://yourdomain.com"] : "*", credentials: true }));
+// Allowed frontend origins
 const allowedOrigins = [
-  "https://rts.nagarkaryavalinewuat.com", 
+  "https://rts.nagarkaryavalinewuat.com",
+  "http://localhost:5173",
+];
 
-  "http://localhost:5173"];
-
+// Security & parsing
 app.use(
   cors({
-    origin: function (origin, callback) {
+    origin: (origin, callback) => {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
@@ -44,27 +49,30 @@ app.use(requestLogger);
 app.use(cookieParser());
 app.use(helmet({ contentSecurityPolicy: false }));
 
-// logging
+// Logging
 if (NODE_ENV !== "production") {
   app.use(morgan("dev"));
 }
 
+// Static PDF files
 app.use("/pdf", express.static(path.join(__dirname, "../public/pdf")));
 
-// health first (no rate limit)
+// Health routes
 app.use("/api", healthRoutes);
 
-// global limiter
+// Global rate limiter
 app.use(rateLimitMiddleware());
 
-// root
-app.get("/", (req, res) => res.send("API Running ✅"));
+// Root
+app.get("/", (req, res) => {
+  res.send("API Running ✅");
+});
 
-// routes
+// API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 
-
+// Error handler (must remain last)
 app.use(errorMiddleware);
 
-module.exports = app;
+export default app;

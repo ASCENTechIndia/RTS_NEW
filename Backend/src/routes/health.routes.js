@@ -1,31 +1,41 @@
-const express = require("express");
-const {  getConnectionTMC } = require("../config/db");
+
+import express from "express";
+import { getConnectionTMC } from "../config/db.js";
 
 const router = express.Router();
 
 router.get("/health", async (req, res) => {
+  let conn;
+
   try {
-    const conn = await getConnectionTMC();
+    conn = await getConnectionTMC();
 
-    const result = await conn.execute(`SELECT SYSDATE FROM DUAL`);
+    const result = await conn.execute(
+      "SELECT SYSDATE FROM DUAL"
+    );
 
-    res.json({
+    return res.json({
       ok: true,
       api: "running",
       db: "connected",
       dbTime: result.rows[0][0],
     });
-
-    await conn.close();
-
-  } catch (e) {
-    res.status(500).json({
+  } catch (error) {
+    return res.status(500).json({
       ok: false,
       api: "running",
       db: "failed",
-      error: e.message,
+      error: error.message,
     });
+  } finally {
+    if (conn) {
+      try {
+        await conn.close();
+      } catch (closeError) {
+        console.error("Health DB connection close error:", closeError);
+      }
+    }
   }
 });
 
-module.exports = router;
+export default router;

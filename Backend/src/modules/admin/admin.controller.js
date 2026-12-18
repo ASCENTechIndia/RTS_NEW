@@ -1,6 +1,7 @@
-const asyncHandler = require("../../libs/asyncHandler");
-const { ok } = require("../../libs/response");
-const service = require("./admin.service");
+
+import asyncHandler from "../../libs/asyncHandler.js";
+import { ok } from "../../libs/response.js";
+import * as service from "./admin.service.js";
 
 /**
  * POST /api/admin/query
@@ -10,7 +11,7 @@ const service = require("./admin.service");
  *   "params": [1]
  * }
  */
-exports.runQuery = asyncHandler(async (req, res) => {
+export const runQuery = asyncHandler(async (req, res) => {
   const { sql, params, allowWrite } = req.body;
 
   const result = await service.runDynamicQuery({
@@ -22,7 +23,7 @@ exports.runQuery = asyncHandler(async (req, res) => {
   return ok(res, result, "Query executed");
 });
 
-exports.executeProcedure = asyncHandler(async (req, res) => {
+export const executeProcedure = asyncHandler(async (req, res) => {
   const { name, params, isFunction } = req.body;
 
   const result = await service.runStoredProcedure({

@@ -1,47 +1,17 @@
-// const pino = require("pino");
 
-// const logger = pino({
-//   transport:
-//     process.env.NODE_ENV !== "production"
-//       ? { target: "pino-pretty" }
-//       : undefined,
-// });
-
-// module.exports = logger;
-// backend/src/libs/logger.js
-// const fs = require("fs");
-// const path = require("path");
-// const pino = require("pino");
-
-// const logsDir = path.join(process.cwd(), "logs");
-// if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir);
-
-// const logger = pino(
-//   {
-//     level: process.env.LOG_LEVEL || "info",
-//     timestamp: pino.stdTimeFunctions.isoTime,
-//   },
-//   pino.multistream([
-//     { stream: process.stdout }, // console
-//     { stream: fs.createWriteStream(path.join(logsDir, "app.log"), { flags: "a" }) },
-//     { level: "error", stream: fs.createWriteStream(path.join(logsDir, "error.log"), { flags: "a" }) },
-//   ])
-// );
-
-// module.exports = logger;
-
-// backend/src/libs/logger.js
-// src/libs/logger.js
-const fs = require("fs");
-const path = require("path");
-const pino = require("pino");
+import fs from "node:fs";
+import path from "node:path";
+import pino from "pino";
 
 const logsDir = path.join(process.cwd(), "logs");
-if (!fs.existsSync(logsDir)) fs.mkdirSync(logsDir, { recursive: true });
+
+if (!fs.existsSync(logsDir)) {
+  fs.mkdirSync(logsDir, { recursive: true });
+}
 
 const isDev = process.env.NODE_ENV !== "production";
 
-// pretty console in dev
+// Pretty console in development
 const prettyTransport = isDev
   ? pino.transport({
       target: "pino-pretty",
@@ -54,22 +24,39 @@ const prettyTransport = isDev
     })
   : undefined;
 
+// Log streams
 const streams = [
-  // console
-  { level: process.env.LOG_LEVEL || "info", stream: prettyTransport || process.stdout },
-
-  // file logs (always JSON)
-  { level: "info", stream: fs.createWriteStream(path.join(logsDir, "app.log"), { flags: "a" }) },
-  { level: "error", stream: fs.createWriteStream(path.join(logsDir, "error.log"), { flags: "a" }) },
+  {
+    level: process.env.LOG_LEVEL || "info",
+    stream: prettyTransport || process.stdout,
+  },
+  {
+    level: "info",
+    stream: fs.createWriteStream(
+      path.join(logsDir, "app.log"),
+      { flags: "a" }
+    ),
+  },
+  {
+    level: "error",
+    stream: fs.createWriteStream(
+      path.join(logsDir, "error.log"),
+      { flags: "a" }
+    ),
+  },
 ];
 
 const logger = pino(
   {
     level: process.env.LOG_LEVEL || "info",
-    base: { service: process.env.SERVICE_NAME || "rts-backend" },
+
+    base: {
+      service: process.env.SERVICE_NAME || "rts-backend",
+    },
+
     timestamp: pino.stdTimeFunctions.isoTime,
 
-    // hide secrets
+    // Hide sensitive information
     redact: {
       paths: [
         "req.headers.authorization",
@@ -85,11 +72,13 @@ const logger = pino(
 
     formatters: {
       level(label) {
-        return { level: label.toUpperCase() };
+        return {
+          level: label.toUpperCase(),
+        };
       },
     },
   },
   pino.multistream(streams)
 );
 
-module.exports = logger;
+export default logger;
