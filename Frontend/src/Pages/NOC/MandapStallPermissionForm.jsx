@@ -3,7 +3,10 @@ import React, { useEffect, useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
 import {
+    blockDisallowedKeyDown,
+    getFieldHtmlInputMode,
     mandapStallValidationSchema,
+    sanitizeFieldInput,
     transliterateToMarathi,
     zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -101,7 +104,8 @@ const FieldPair = ({
     disabled = false,
     translit = "text",
     placeholder = "",
-    step
+    step,
+    inputRule,
 }) => {
     const Control = multiline ? Textarea : Input;
     const { setFieldTouched } = useFormikContext();
@@ -116,7 +120,7 @@ const FieldPair = ({
     }, []);
 
     const handleEnglishChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(name, e.target.value, inputRule);
 
         setFieldValue(name, value);
 
@@ -154,8 +158,11 @@ const FieldPair = ({
         }, 400);
     };
 
+    const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+    const marathiFieldName = nameMr || `${name}Mr`;
+
     const handleMarathiChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
 
         setFieldValue(nameMr, value);
         marathiEditedRef.current = value.trim() !== "";
@@ -179,6 +186,8 @@ const FieldPair = ({
                     placeholder={placeholder || `Enter ${label}`}
                     maxLength={maxLength}
                     disabled={disabled}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
                     onChange={handleEnglishChange}
                     onBlur={() => setFieldTouched(name, true)}
                     className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -199,6 +208,8 @@ const FieldPair = ({
                     value={values[nameMr] || ""}
                     placeholder={`${marathiLabel} प्रविष्ट करा`}
                     maxLength={maxLength}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
                     onChange={handleMarathiChange}
                     className={multiline ? "min-h-20 resize-y" : "w-full"}
                 />
@@ -424,6 +435,11 @@ const MandapStallPermissionForm = () => {
                                                 ? 12
                                                 : undefined
                                         }
+                                        inputRule={
+                                            values.identificationType === "AADHAAR"
+                                                ? "digits"
+                                                : "mixed"
+                                        }
                                         translit="none"
                                     />
 
@@ -584,10 +600,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="Length"
                                                         value={values.length}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "length")}
                                                         onChange={(e) =>
-                                                            setFieldValue("length", e.target.value)
+                                                            setFieldValue("length", sanitizeFieldInput("length", e.target.value))
                                                         }
                                                     />
                                                     <FieldError name="length" />
@@ -600,10 +618,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="Width"
                                                         value={values.width}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "width")}
                                                         onChange={(e) =>
-                                                            setFieldValue("width", e.target.value)
+                                                            setFieldValue("width", sanitizeFieldInput("width", e.target.value))
                                                         }
                                                     />
                                                     <FieldError name="width" />
@@ -616,10 +636,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="Height"
                                                         value={values.height}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "height")}
                                                         onChange={(e) =>
-                                                            setFieldValue("height", e.target.value)
+                                                            setFieldValue("height", sanitizeFieldInput("height", e.target.value))
                                                         }
                                                     />
                                                     <FieldError name="height" />
@@ -640,10 +662,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="लांबी"
                                                         value={values.length}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "length")}
                                                         onChange={(e) =>
-                                                            setFieldValue("length", e.target.value)
+                                                            setFieldValue("length", sanitizeFieldInput("length", e.target.value))
                                                         }
                                                     />
                                                 </div>
@@ -654,10 +678,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="रुंदी"
                                                         value={values.width}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "width")}
                                                         onChange={(e) =>
-                                                            setFieldValue("width", e.target.value)
+                                                            setFieldValue("width", sanitizeFieldInput("width", e.target.value))
                                                         }
                                                     />
                                                 </div>
@@ -668,10 +694,12 @@ const MandapStallPermissionForm = () => {
                                                         type="number"
                                                         min="0"
                                                         step="any"
+                                                        inputMode="decimal"
                                                         placeholder="उंची"
                                                         value={values.height}
+                                                        onKeyDown={(e) => blockDisallowedKeyDown(e, "height")}
                                                         onChange={(e) =>
-                                                            setFieldValue("height", e.target.value)
+                                                            setFieldValue("height", sanitizeFieldInput("height", e.target.value))
                                                         }
                                                     />
                                                 </div>

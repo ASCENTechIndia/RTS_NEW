@@ -3,7 +3,10 @@ import React, { useEffect, useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
 import {
+    blockDisallowedKeyDown,
+    getFieldHtmlInputMode,
     roadCuttingValidationSchema,
+    sanitizeFieldInput,
     transliterateToMarathi,
     zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -117,7 +120,8 @@ const FieldPair = ({
     maxLength,
     disabled = false,
     translit = "text",
-    placeholder = ""
+    placeholder = "",
+    inputRule,
 }) => {
     const Control = multiline ? Textarea : Input;
     const { setFieldTouched } = useFormikContext();
@@ -132,7 +136,7 @@ const FieldPair = ({
     }, []);
 
     const handleEnglishChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(name, e.target.value, inputRule);
 
         setFieldValue(name, value);
 
@@ -170,8 +174,11 @@ const FieldPair = ({
         }, 400);
     };
 
+    const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+    const marathiFieldName = nameMr || `${name}Mr`;
+
     const handleMarathiChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
 
         setFieldValue(nameMr, value);
 
@@ -202,6 +209,8 @@ const FieldPair = ({
                     placeholder={placeholder || `Enter ${label}`}
                     maxLength={maxLength}
                     disabled={disabled}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
                     onChange={handleEnglishChange}
                     onBlur={() => setFieldTouched(name, true)}
                     className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -228,6 +237,8 @@ const FieldPair = ({
                     placeholder={`${marathiLabel} प्रविष्ट करा`}
                     maxLength={maxLength}
                     disabled={disabled}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
                     onChange={handleMarathiChange}
                     className={multiline ? "min-h-20 resize-y" : "w-full"}
                 />

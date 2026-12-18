@@ -1,7 +1,14 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+  PROPERTY_API_ENDPOINTS,
+  handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+  blockDisallowedKeyDown,
+  getFieldHtmlInputMode,
+  sanitizeFieldInput,
   unoccupiedPropertyTaxExemptionValidationSchema,
   transliterateToMarathi,
   zodToFormikValidate,
@@ -117,6 +124,7 @@ const FieldPair = ({
   maxLength,
   disabled = false,
   translit = "text", // "text" | "digits" | "none"
+  inputRule,
 }) => {
   const Control = multiline ? Textarea : Input;
   const { setFieldTouched } = useFormikContext();
@@ -127,7 +135,7 @@ const FieldPair = ({
   const marathiEditedRef = useRef(false);
 
   const handleEnglishChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(name, e.target.value, inputRule);
     setFieldValue(name, value);
 
     if (marathiEditedRef.current) return;
@@ -158,8 +166,11 @@ const FieldPair = ({
     }, 400);
   };
 
+  const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+  const marathiFieldName = nameMr || `${name}Mr`;
+
   const handleMarathiChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
     setFieldValue(nameMr, value);
     marathiEditedRef.current = value.trim() !== "";
   };
@@ -179,6 +190,8 @@ const FieldPair = ({
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
           onChange={handleEnglishChange}
           onBlur={() => setFieldTouched(name, true)}
           className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -198,6 +211,8 @@ const FieldPair = ({
           placeholder={`${marathiLabel} प्रविष्ट करा`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
           onChange={handleMarathiChange}
           className={multiline ? "min-h-20 resize-y" : "w-full"}
         />
@@ -221,12 +236,16 @@ const SubSectionHeader = ({ english, marathi }) => (
 );
 
 const UnoccupiedPropertyTaxExemptionForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Unoccupied Property Tax Exemption Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handlePropertyFormSubmit({
+      endpoint: PROPERTY_API_ENDPOINTS.unoccupiedExemption,
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -237,8 +256,8 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => (
-        <Form className="w-full">
+      {({ values, setFieldValue, resetForm, isSubmitting }) => (
+        <Form noValidate className="w-full">
           <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
@@ -753,7 +772,9 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
               </section>
 
               <div className="flex flex-wrap justify-center gap-3 pt-3">
-                <Button type="submit">Submit</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Submitting..." : "Submit"}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

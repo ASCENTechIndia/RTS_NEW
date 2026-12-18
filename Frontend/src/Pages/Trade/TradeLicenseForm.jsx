@@ -2,6 +2,9 @@ import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
 import {
+  blockDisallowedKeyDown,
+  getFieldHtmlInputMode,
+  sanitizeFieldInput,
   tradeLicenseValidationSchema,
   transliterateToMarathi,
   zodToFormikValidate,
@@ -225,6 +228,7 @@ const FieldPair = ({
   maxLength,
   disabled = false,
   translit = "text", // "text" | "digits" | "none"
+  inputRule,
 }) => {
   const Control = multiline ? Textarea : Input;
   const { setFieldTouched } = useFormikContext();
@@ -235,7 +239,7 @@ const FieldPair = ({
   const marathiEditedRef = useRef(false);
 
   const handleEnglishChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(name, e.target.value, inputRule);
     setFieldValue(name, value);
 
     if (marathiEditedRef.current) return;
@@ -266,8 +270,11 @@ const FieldPair = ({
     }, 400);
   };
 
+  const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+  const marathiFieldName = nameMr || `${name}Mr`;
+
   const handleMarathiChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
     setFieldValue(nameMr, value);
     marathiEditedRef.current = value.trim() !== "";
   };
@@ -287,6 +294,8 @@ const FieldPair = ({
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
           onChange={handleEnglishChange}
           onBlur={() => setFieldTouched(name, true)}
           className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -306,6 +315,8 @@ const FieldPair = ({
           placeholder={`${marathiLabel} प्रविष्ट करा`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
           onChange={handleMarathiChange}
           className={multiline ? "min-h-20 resize-y" : "w-full"}
         />
@@ -399,10 +410,12 @@ const DimensionRow = ({
             <Input
               name={name}
               type="text"
+              inputMode="decimal"
               value={values[name] || ""}
               placeholder={`Enter ${enLabel}`}
+              onKeyDown={(e) => blockDisallowedKeyDown(e, name)}
               onChange={(e) => {
-                const val = e.target.value;
+                const val = sanitizeFieldInput(name, e.target.value);
                 setFieldValue(name, val);
                 setFieldValue(nameMr, val);
               }}
@@ -440,9 +453,11 @@ const DimensionRow = ({
         </Label>
         <Input
           type="text"
+          inputMode="decimal"
           value={values[nameMr] || ""}
           placeholder={`${mrLabel} प्रविष्ट करा`}
-          onChange={(e) => setFieldValue(nameMr, e.target.value)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, nameMr)}
+          onChange={(e) => setFieldValue(nameMr, sanitizeFieldInput(nameMr, e.target.value))}
           className="w-full"
         />
       </div>
@@ -546,6 +561,7 @@ const TradeLicenseForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
+                      inputRule="mixed"
                       translit="none"
                     />
 

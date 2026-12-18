@@ -5,6 +5,7 @@ const { logPropertyFormInsert } = require("../propertyRepoConsole");
  * Replace with actual database / stored-procedure call when repo is ready.
  */
 async function insertNewPropertyTaxAssessment(payload) {
+  console.log("result:", payload);
   return logPropertyFormInsert("NEW PROPERTY TAX ASSESSMENT", payload);
 }
 

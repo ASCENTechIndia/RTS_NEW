@@ -1,8 +1,15 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+  PROPERTY_API_ENDPOINTS,
+  handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+  blockDisallowedKeyDown,
+  getFieldHtmlInputMode,
   propertyTaxReassessmentValidationSchema,
+  sanitizeFieldInput,
   transliterateToMarathi,
   zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -110,6 +117,7 @@ const FieldPair = ({
   maxLength,
   disabled = false,
   translit = "text", // "text" | "digits" | "none"
+  inputRule,
 }) => {
   const Control = multiline ? Textarea : Input;
   const { setFieldTouched } = useFormikContext();
@@ -120,7 +128,7 @@ const FieldPair = ({
   const marathiEditedRef = useRef(false);
 
   const handleEnglishChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(name, e.target.value, inputRule);
     setFieldValue(name, value);
 
     if (marathiEditedRef.current) return;
@@ -151,8 +159,11 @@ const FieldPair = ({
     }, 400);
   };
 
+  const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+  const marathiFieldName = nameMr || `${name}Mr`;
+
   const handleMarathiChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
     setFieldValue(nameMr, value);
     marathiEditedRef.current = value.trim() !== "";
   };
@@ -172,6 +183,8 @@ const FieldPair = ({
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
           onChange={handleEnglishChange}
           onBlur={() => setFieldTouched(name, true)}
           className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -191,6 +204,8 @@ const FieldPair = ({
           placeholder={`${marathiLabel} प्रविष्ट करा`}
           maxLength={maxLength}
           disabled={disabled}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
           onChange={handleMarathiChange}
           className={multiline ? "min-h-20 resize-y" : "w-full"}
         />
@@ -214,12 +229,16 @@ const SubSectionHeader = ({ english, marathi }) => (
 );
 
 const PropertyTaxReassessmentForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Property Tax Reassessment Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handlePropertyFormSubmit({
+      endpoint: PROPERTY_API_ENDPOINTS.taxReassessment,
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -239,7 +258,7 @@ const PropertyTaxReassessmentForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => {
+      {({ values, setFieldValue, resetForm, isSubmitting }) => {
         const parsedSubCount = parseInt(values.numberOfSubdivisions, 10);
         const subdivisionCount =
           !isNaN(parsedSubCount) && parsedSubCount > 0
@@ -247,7 +266,7 @@ const PropertyTaxReassessmentForm = () => {
             : 0;
 
         return (
-          <Form className="w-full">
+          <Form noValidate className="w-full">
             <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
@@ -527,8 +546,10 @@ const PropertyTaxReassessmentForm = () => {
                         <Label className="font-medium">Latitude</Label>
                         <Input
                           value={values.latitude}
+                          inputMode="decimal"
+                          onKeyDown={(e) => blockDisallowedKeyDown(e, "latitude")}
                           onChange={(e) => {
-                            const val = e.target.value;
+                            const val = sanitizeFieldInput("latitude", e.target.value);
                             setFieldValue("latitude", val);
                             setFieldValue("latitudeMr", val);
                           }}
@@ -537,8 +558,10 @@ const PropertyTaxReassessmentForm = () => {
                         <Label className="font-medium">Longitude</Label>
                         <Input
                           value={values.longitude}
+                          inputMode="decimal"
+                          onKeyDown={(e) => blockDisallowedKeyDown(e, "longitude")}
                           onChange={(e) => {
-                            const val = e.target.value;
+                            const val = sanitizeFieldInput("longitude", e.target.value);
                             setFieldValue("longitude", val);
                             setFieldValue("longitudeMr", val);
                           }}
@@ -550,16 +573,20 @@ const PropertyTaxReassessmentForm = () => {
                         <Label className="font-medium">अक्षांश</Label>
                         <Input
                           value={values.latitudeMr}
+                          inputMode="decimal"
+                          onKeyDown={(e) => blockDisallowedKeyDown(e, "latitudeMr")}
                           onChange={(e) =>
-                            setFieldValue("latitudeMr", e.target.value)
+                            setFieldValue("latitudeMr", sanitizeFieldInput("latitudeMr", e.target.value))
                           }
                           placeholder="अक्षांश प्रविष्ट करा"
                         />
                         <Label className="font-medium">रेखांश</Label>
                         <Input
                           value={values.longitudeMr}
+                          inputMode="decimal"
+                          onKeyDown={(e) => blockDisallowedKeyDown(e, "longitudeMr")}
                           onChange={(e) =>
-                            setFieldValue("longitudeMr", e.target.value)
+                            setFieldValue("longitudeMr", sanitizeFieldInput("longitudeMr", e.target.value))
                           }
                           placeholder="रेखांश प्रविष्ट करा"
                         />
@@ -864,7 +891,9 @@ const PropertyTaxReassessmentForm = () => {
                 </section>
 
                 <div className="flex flex-wrap justify-center gap-3 pt-3">
-                  <Button type="submit">Submit</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Submitting..." : "Submit"}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

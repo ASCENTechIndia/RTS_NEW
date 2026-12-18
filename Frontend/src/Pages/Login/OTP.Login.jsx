@@ -358,7 +358,7 @@ const OTPLogin = () => {
                                             <InputOTP
                                                 maxLength={4}
                                                 value={otp}
-                                                onChange={setOtp}
+                                                onChange={(val) => setOtp(String(val || "").replace(/\D/g, ""))}
                                                 autoComplete="one-time-code"
                                                 disabled={loading}
                                             >

@@ -2,8 +2,16 @@
 import React, { useRef, useEffect } from "react";
 import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+  PROPERTY_API_ENDPOINTS,
+  handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+  blockDisallowedKeyDown,
+  getFieldHtmlInputMode,
   propertyOwnershipTransferValidationSchema,
+  sanitizeFieldInput,
   transliterateToMarathi,
   zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -165,6 +173,7 @@ const FieldPair = ({
   disabled = false,
   translit = "text",
   placeholder = "",
+  inputRule,
 }) => {
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -175,7 +184,7 @@ const FieldPair = ({
   }, []);
 
   const handleEnglishChange = (event) => {
-    const value = event.target.value;
+    const value = sanitizeFieldInput(name, event.target.value, inputRule);
 
     setFieldValue(name, value);
 
@@ -215,8 +224,11 @@ const FieldPair = ({
     }, 400);
   };
 
+  const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+  const marathiFieldName = nameMr || `${name}Mr`;
+
   const handleMarathiChange = (event) => {
-    const value = event.target.value;
+    const value = sanitizeFieldInput(marathiFieldName, event.target.value, marathiInputRule);
 
     setFieldValue(nameMr, value);
     marathiEditedRef.current = value.trim() !== "";
@@ -247,6 +259,8 @@ const FieldPair = ({
           disabled={disabled}
           maxLength={maxLength}
           placeholder={placeholder || `Enter ${label}`}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
           onChange={handleEnglishChange}
           onBlur={() => setFieldTouched(name, true)}
           className={`bg-white ${errorClass}`}
@@ -277,6 +291,8 @@ const FieldPair = ({
           disabled={disabled}
           maxLength={maxLength}
           placeholder={`${marathiLabel} प्रविष्ट करा`}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
           onChange={handleMarathiChange}
           onBlur={() => nameMr && setFieldTouched(nameMr, true)}
           className={`bg-white ${errorClassMr}`}
@@ -647,55 +663,21 @@ const declarations = [
 // ----------------------------------------------------
 
 const PropertyOwnershipTransferForm = () => {
+  const { user, token, refreshAccessToken } = useAuth();
 
   // --------------------------------------------------
   // Submit Handler
   // --------------------------------------------------
 
-  const handleSubmit = async (values) => {
-    // ------------------------------------------------
-    // API Integration Point
-    // ------------------------------------------------
-    //
-    // Use FormData for document uploads.
-    //
-    // const formData = new FormData();
-    //
-    // Object.entries(values).forEach(([key, value]) => {
-    //   if (
-    //     value !== null &&
-    //     key !== "additionalDocuments" &&
-    //     !(value instanceof File)
-    //   ) {
-    //     formData.append(key, value);
-    //   }
-    // });
-    //
-    // Object.entries(documentOptions).forEach(() => {});
-    //
-    // applicableDocuments.forEach((document) => {
-    //   if (values[document.name]) {
-    //     formData.append(document.name, values[document.name]);
-    //   }
-    // });
-    //
-    // if (values.additionalDocuments.length) {
-    //   values.additionalDocuments.forEach((file) => {
-    //     formData.append("additionalDocuments", file);
-    //   });
-    // });
-    //
-    // Call your API here.
-    // Example:
-    // await apiClient.post("/property/ownership-transfer", formData);
-    //
-
-    console.log("Property Ownership Transfer Form:", values);
-
-    Swal.fire({
-      icon: "success",
-      title: "Form Validated Successfully",
-      text: "All required fields and documents have been validated. Connect the submission API to save the application.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handlePropertyFormSubmit({
+      endpoint: PROPERTY_API_ENDPOINTS.ownershipTransfer,
+      values,
+      formikHelpers,
+      isMultipart: true,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -748,13 +730,14 @@ const PropertyOwnershipTransferForm = () => {
             values,
             setFieldValue,
             resetForm,
+            isSubmitting,
           }) => {
 
             const currentDocuments =
               documentOptions[values.transferType] || [];
 
             return (
-              <Form className="space-y-5">
+              <Form noValidate className="space-y-5">
                 <FormValidationObserver />
 
                 {/* A. NEW OWNER DETAILS */}
@@ -800,6 +783,11 @@ const PropertyOwnershipTransferForm = () => {
                         values.identificationType === "AADHAAR"
                           ? 12
                           : undefined
+                      }
+                      inputRule={
+                        values.identificationType === "AADHAAR"
+                          ? "digits"
+                          : "mixed"
                       }
                       translit="none"
                     />
@@ -1526,9 +1514,10 @@ const PropertyOwnershipTransferForm = () => {
 
                   <Button
                     type="submit"
+                    disabled={isSubmitting}
                     className="bg-[#083c76] hover:bg-[#062d5a]"
                   >
-                    Submit / सबमिट
+                    {isSubmitting ? "Submitting... / सादर करत आहे..." : "Submit / सबमिट"}
                   </Button>
 
                   <Button

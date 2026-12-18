@@ -1,9 +1,16 @@
 
 import React, { useRef, useEffect } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+  PROPERTY_API_ENDPOINTS,
+  handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+  blockDisallowedKeyDown,
+  getFieldHtmlInputMode,
   propertyDemolitionValidationSchema,
+  sanitizeFieldInput,
   transliterateToMarathi,
   zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -110,6 +117,7 @@ const FieldPair = ({
   disabled = false,
   translit = "text",
   placeholder = "",
+  inputRule,
 }) => {
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -120,7 +128,7 @@ const FieldPair = ({
   }, []);
 
   const handleEnglishChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(name, e.target.value, inputRule);
     setFieldValue(name, value);
 
     if (marathiEditedRef.current) return;
@@ -153,8 +161,11 @@ const FieldPair = ({
     }, 400);
   };
 
+  const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+  const marathiFieldName = nameMr || `${name}Mr`;
+
   const handleMarathiChange = (e) => {
-    const value = e.target.value;
+    const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
     setFieldValue(nameMr, value);
     marathiEditedRef.current = value.trim() !== "";
   };
@@ -176,6 +187,8 @@ const FieldPair = ({
           disabled={disabled}
           maxLength={maxLength}
           placeholder={placeholder || `Enter ${label}`}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
           onChange={handleEnglishChange}
           onBlur={() => setFieldTouched(name, true)}
           className={`bg-white ${errorClass}`}
@@ -191,6 +204,8 @@ const FieldPair = ({
           disabled={disabled}
           maxLength={maxLength}
           placeholder={`${marathiLabel} प्रविष्ट करा`}
+          inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+          onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
           onChange={handleMarathiChange}
           className="bg-white"
         />
@@ -346,13 +361,16 @@ const declarations = [
 ];
 
 const PropertyDemolitionPermissionForm = () => {
-  const handleSubmit = (values) => {
-    console.log("Property Demolition Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      title: "Success",
-      text: "Application UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handlePropertyFormSubmit({
+      endpoint: PROPERTY_API_ENDPOINTS.demolitionPermission,
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -374,8 +392,8 @@ const PropertyDemolitionPermissionForm = () => {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ values, setFieldValue, resetForm }) => (
-            <Form className="space-y-5">
+          {({ values, setFieldValue, resetForm, isSubmitting }) => (
+            <Form noValidate className="space-y-5">
               <FormValidationObserver />
 
               {/* APPLICANT DETAILS */}
@@ -828,9 +846,10 @@ const PropertyDemolitionPermissionForm = () => {
               <div className="flex flex-wrap justify-center gap-3 pt-3">
                 <Button
                   type="submit"
+                  disabled={isSubmitting}
                   className="bg-[#083c76] hover:bg-[#062d5a]"
                 >
-                  Submit
+                  {isSubmitting ? "Submitting..." : "Submit"}
                 </Button>
 
                 <Button

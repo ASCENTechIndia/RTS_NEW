@@ -1,9 +1,16 @@
 
 import React, { useEffect, useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+    PROPERTY_API_ENDPOINTS,
+    handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+    blockDisallowedKeyDown,
+    getFieldHtmlInputMode,
     propertyTaxExemptionValidationSchema,
+    sanitizeFieldInput,
     transliterateToMarathi,
   zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -89,7 +96,8 @@ const FieldPair = ({
     maxLength,
     disabled = false,
     translit = "text",
-    placeholder = ""
+    placeholder = "",
+    inputRule,
 }) => {
     const Control = multiline ? Textarea : Input;
     const { setFieldTouched } = useFormikContext();
@@ -104,11 +112,7 @@ const FieldPair = ({
     }, []);
 
     const handleEnglishChange = (e) => {
-        let value = e.target.value;
-
-        if (translit === "digits") {
-            value = value.replace(/\D/g, "");
-        }
+        const value = sanitizeFieldInput(name, e.target.value, inputRule);
 
         setFieldValue(name, value);
 
@@ -146,8 +150,11 @@ const FieldPair = ({
         }, 400);
     };
 
+    const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+    const marathiFieldName = nameMr || `${name}Mr`;
+
     const handleMarathiChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
 
         setFieldValue(nameMr, value);
 
@@ -179,6 +186,8 @@ const FieldPair = ({
                     placeholder={placeholder || `Enter ${label}`}
                     maxLength={maxLength}
                     disabled={disabled}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
                     onChange={handleEnglishChange}
                     onBlur={() => setFieldTouched(name, true)}
                     className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -204,6 +213,8 @@ const FieldPair = ({
                     value={values[nameMr] || ""}
                     placeholder={`${marathiLabel} प्रविष्ट करा`}
                     maxLength={maxLength}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
                     onChange={handleMarathiChange}
                     className={multiline ? "min-h-20 resize-y" : "w-full"}
                 />
@@ -453,17 +464,17 @@ const ExemptionReasonPair = ({
 // -------------------- Main Component --------------------
 
 const PropertyTaxExemptionForm = () => {
+    const { user, token, refreshAccessToken } = useAuth();
 
-    const handleSubmit = async (values) => {
-        console.log("Property Tax Exemption Application:", values);
-
-        await Swal.fire({
-            icon: "success",
-            title: "Validation Successful",
-            text: "Property Tax Exemption Application UI validation completed successfully."
+    const handleSubmit = async (values, formikHelpers) => {
+        await handlePropertyFormSubmit({
+            endpoint: PROPERTY_API_ENDPOINTS.taxExemption,
+            values,
+            formikHelpers,
+            token,
+            refreshAccessToken,
+            user,
         });
-
-        // Integrate your application submission API here.
     };
 
     return (
@@ -478,7 +489,7 @@ const PropertyTaxExemptionForm = () => {
                 resetForm,
                 isSubmitting
             }) => (
-                <Form className="w-full">
+                <Form noValidate className="w-full">
                     <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
@@ -775,7 +786,7 @@ const PropertyTaxExemptionForm = () => {
                                     type="submit"
                                     disabled={isSubmitting}
                                 >
-                                    Submit
+                                    {isSubmitting ? "Submitting..." : "Submit"}
                                 </Button>
 
                                 <Button

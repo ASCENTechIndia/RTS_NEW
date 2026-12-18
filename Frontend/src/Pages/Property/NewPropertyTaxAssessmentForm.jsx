@@ -1,9 +1,16 @@
 
 import React, { useEffect, useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
 import {
+    PROPERTY_API_ENDPOINTS,
+    handlePropertyFormSubmit,
+} from "@/services/property.service";
+import {
+    blockDisallowedKeyDown,
+    getFieldHtmlInputMode,
     newPropertyTaxAssessmentValidationSchema,
+    sanitizeFieldInput,
     transliterateToMarathi,
   zodToFormikValidate,
 } from "@/validations/global.validation";
@@ -92,7 +99,8 @@ const FieldPair = ({
     maxLength,
     disabled = false,
     translit = "text",
-    placeholder = ""
+    placeholder = "",
+    inputRule,
 }) => {
     const Control = multiline ? Textarea : Input;
     const { setFieldTouched } = useFormikContext();
@@ -107,7 +115,7 @@ const FieldPair = ({
     }, []);
 
     const handleEnglishChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(name, e.target.value, inputRule);
 
         setFieldValue(name, value);
 
@@ -145,8 +153,11 @@ const FieldPair = ({
         }, 400);
     };
 
+    const marathiInputRule = inputRule === "letters" ? "marathiLetters" : inputRule;
+    const marathiFieldName = nameMr || `${name}Mr`;
+
     const handleMarathiChange = (e) => {
-        const value = e.target.value;
+        const value = sanitizeFieldInput(marathiFieldName, e.target.value, marathiInputRule);
 
         setFieldValue(nameMr, value);
 
@@ -177,6 +188,8 @@ const FieldPair = ({
                     placeholder={placeholder || `Enter ${label}`}
                     maxLength={maxLength}
                     disabled={disabled}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(name, inputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, name, inputRule)}
                     onChange={handleEnglishChange}
                     onBlur={() => setFieldTouched(name, true)}
                     className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
@@ -202,6 +215,8 @@ const FieldPair = ({
                     value={values[nameMr] || ""}
                     placeholder={`${marathiLabel} प्रविष्ट करा`}
                     maxLength={maxLength}
+                    inputMode={multiline ? undefined : getFieldHtmlInputMode(marathiFieldName, marathiInputRule)}
+                    onKeyDown={(e) => blockDisallowedKeyDown(e, marathiFieldName, marathiInputRule)}
                     onChange={handleMarathiChange}
                     className={multiline ? "min-h-20 resize-y" : "w-full"}
                 />
@@ -290,13 +305,16 @@ const RadioPair = ({
 // -------------------- Main Component --------------------
 
 const NewPropertyTaxAssessmentForm = () => {
+    const { user, token, refreshAccessToken } = useAuth();
 
-    const handleSubmit = async (values) => {
-        console.log("Property Tax Assessment Application:", values);
-
-        await Swal.fire({
-            icon: "success",
-            text: "UI validation completed successfully."
+    const handleSubmit = async (values, formikHelpers) => {
+        await handlePropertyFormSubmit({
+            endpoint: PROPERTY_API_ENDPOINTS.newAssessment,
+            values,
+            formikHelpers,
+            token,
+            refreshAccessToken,
+            user,
         });
     };
 
@@ -306,8 +324,8 @@ const NewPropertyTaxAssessmentForm = () => {
             validate={zodToFormikValidate(newPropertyTaxAssessmentValidationSchema)}
             onSubmit={handleSubmit}
         >
-            {({ values, setFieldValue, resetForm }) => (
-                <Form className="w-full">
+            {({ values, setFieldValue, resetForm, isSubmitting }) => (
+                <Form noValidate className="w-full">
                     <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
@@ -449,9 +467,11 @@ const NewPropertyTaxAssessmentForm = () => {
                                                 name="latitude"
                                                 type="number"
                                                 step="any"
+                                                inputMode="decimal"
                                                 value={values.latitude}
+                                                onKeyDown={(e) => blockDisallowedKeyDown(e, "latitude")}
                                                 onChange={(e) => {
-                                                    const val = e.target.value;
+                                                    const val = sanitizeFieldInput("latitude", e.target.value);
                                                     setFieldValue("latitude", val);
                                                     setFieldValue("latitudeMr", val);
                                                 }}
@@ -469,9 +489,11 @@ const NewPropertyTaxAssessmentForm = () => {
                                                 name="longitude"
                                                 type="number"
                                                 step="any"
+                                                inputMode="decimal"
                                                 value={values.longitude}
+                                                onKeyDown={(e) => blockDisallowedKeyDown(e, "longitude")}
                                                 onChange={(e) => {
-                                                    const val = e.target.value;
+                                                    const val = sanitizeFieldInput("longitude", e.target.value);
                                                     setFieldValue("longitude", val);
                                                     setFieldValue("longitudeMr", val);
                                                 }}
@@ -488,9 +510,11 @@ const NewPropertyTaxAssessmentForm = () => {
                                             <Input
                                                 type="number"
                                                 step="any"
+                                                inputMode="decimal"
                                                 value={values.latitudeMr}
+                                                onKeyDown={(e) => blockDisallowedKeyDown(e, "latitudeMr")}
                                                 onChange={(e) =>
-                                                    setFieldValue("latitudeMr", e.target.value)
+                                                    setFieldValue("latitudeMr", sanitizeFieldInput("latitudeMr", e.target.value))
                                                 }
                                                 placeholder="अक्षांश प्रविष्ट करा"
                                             />
@@ -504,9 +528,11 @@ const NewPropertyTaxAssessmentForm = () => {
                                             <Input
                                                 type="number"
                                                 step="any"
+                                                inputMode="decimal"
                                                 value={values.longitudeMr}
+                                                onKeyDown={(e) => blockDisallowedKeyDown(e, "longitudeMr")}
                                                 onChange={(e) =>
-                                                    setFieldValue("longitudeMr", e.target.value)
+                                                    setFieldValue("longitudeMr", sanitizeFieldInput("longitudeMr", e.target.value))
                                                 }
                                                 placeholder="रेखांश प्रविष्ट करा"
                                             />
@@ -713,8 +739,8 @@ const NewPropertyTaxAssessmentForm = () => {
 
                             {/* BUTTONS */}
                             <div className="flex flex-wrap justify-center gap-3 pt-3">
-                                <Button type="submit">
-                                    Submit
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting ? "Submitting..." : "Submit"}
                                 </Button>
 
                                 <Button

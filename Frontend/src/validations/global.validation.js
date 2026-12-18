@@ -15,6 +15,200 @@ export const REGEX = {
   pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/,
   pincode: /^\d{6}$/,
   positiveDecimal: /^\d+(\.\d+)?$/,
+  hasDigit: /[0-9०-९]/,
+  hasLetter: /\p{L}/u,
+};
+
+export const NUMERIC_INT_FIELD_NAMES = new Set([
+  "mobile",
+  "mobileNumber",
+  "ownerMobile",
+  "applicantMobile",
+  "companyContact",
+  "supervisorContact",
+  "propertyOwnerContact",
+  "previousOwnerMobile",
+  "declarationMobile",
+  "aadhaarMobile",
+  "aadhaarLinkedMobile",
+  "aadhaarNumber",
+  "ownerAadhaar",
+  "applicantAadhaar",
+  "otp",
+  "ownerOtp",
+  "previousOwnerOtp",
+  "applicantOtp",
+  "partnerOtp",
+  "pinCode",
+  "age",
+  "declarantAge",
+  "expectedPersons",
+  "totalTrees",
+  "treesToCut",
+  "numberOfPartners",
+  "updatedPartnerCount",
+  "numberOfSubdivisions",
+]);
+
+export const DECIMAL_FIELD_NAMES = new Set([
+  "propertyArea",
+  "grossPlotArea",
+  "netPlotArea",
+  "builtUpArea",
+  "pLineArea",
+  "previousArea",
+  "revisedArea",
+  "carpetArea",
+  "roadOccupiedPercentage",
+  "roadDiggingArea",
+  "storageQuantity",
+  "excavationLength",
+  "excavationWidth",
+  "excavationDepth",
+  "connectionDiameter",
+  "length",
+  "width",
+  "height",
+  "tapSize",
+]);
+
+export const SIGNED_DECIMAL_FIELD_NAMES = new Set([
+  "latitude",
+  "longitude",
+]);
+
+export const CHAR_ONLY_FIELD_NAMES = new Set([
+  "name",
+  "applicantName",
+  "applicantFullName",
+  "ownerName",
+  "ownerFullName",
+  "existingOwnerName",
+  "oldLicenseHolderName",
+  "propertyOwnerName",
+  "supervisorName",
+  "declarationRepName",
+  "declarationApplicantName",
+  "declarationFullName",
+  "declarationPropertyOwnerName",
+  "declarantName",
+  "partnerName",
+  "movieLanguage",
+  "place",
+  "scrutinizedBy",
+]);
+
+const resolveBaseInputRule = (baseName = "") => {
+  if (NUMERIC_INT_FIELD_NAMES.has(baseName)) return "digits";
+  if (DECIMAL_FIELD_NAMES.has(baseName) || baseName.startsWith("subdivisionArea_")) {
+    return "decimal";
+  }
+  if (SIGNED_DECIMAL_FIELD_NAMES.has(baseName)) return "signedDecimal";
+  if (CHAR_ONLY_FIELD_NAMES.has(baseName) || baseName.startsWith("partnerName_")) {
+    return "letters";
+  }
+  return "mixed";
+};
+
+/**
+ * Resolves the typing restriction mode ("digits" | "decimal" | "signedDecimal" |
+ * "letters" | "marathiLetters" | "mixed") for any field name.
+ * Mixed ID fields (MahaSarathi, property/tax/water/license/survey IDs) stay "mixed".
+ */
+export const getFieldInputRule = (fieldName = "", explicitRule) => {
+  if (explicitRule) return explicitRule;
+  const name = String(fieldName || "");
+  if (name.endsWith("Mr") && name.length > 2) {
+    const baseRule = resolveBaseInputRule(name.slice(0, -2));
+    return baseRule === "letters" ? "marathiLetters" : baseRule;
+  }
+  return resolveBaseInputRule(name);
+};
+
+const keepSingleDecimal = (raw) => {
+  const dotIdx = raw.indexOf(".");
+  if (dotIdx === -1) return raw;
+  return raw.slice(0, dotIdx + 1) + raw.slice(dotIdx + 1).replace(/\./g, "");
+};
+
+/**
+ * Sanitizes typed or pasted input so number-only fields reject letters,
+ * char-only fields reject numbers, and mixed fields pass through untouched.
+ */
+export const sanitizeFieldInput = (fieldName, value, explicitRule) => {
+  const str = String(value ?? "");
+  const rule = getFieldInputRule(fieldName, explicitRule);
+
+  if (rule === "digits") {
+    return str.replace(/\D/g, "");
+  }
+  if (rule === "decimal") {
+    return keepSingleDecimal(str.replace(/[^0-9.]/g, ""));
+  }
+  if (rule === "signedDecimal") {
+    const hasLeadingMinus = str.startsWith("-");
+    const cleaned = keepSingleDecimal(str.replace(/[^0-9.]/g, ""));
+    return hasLeadingMinus ? `-${cleaned}` : cleaned;
+  }
+  if (rule === "letters") {
+    return str.replace(/[^A-Za-z\s.'-]/g, "");
+  }
+  if (rule === "marathiLetters") {
+    return str.replace(/[0-9०-९]/g, "");
+  }
+  return str;
+};
+
+/**
+ * Prevents disallowed keystrokes at keydown time (including "e", "E", "+", "-" on
+ * HTML number inputs) without interfering with navigation or copy/paste shortcuts.
+ */
+export const blockDisallowedKeyDown = (event, fieldName, explicitRule) => {
+  if (!event || event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key;
+  if (!key || key.length !== 1) return;
+
+  const rule = getFieldInputRule(fieldName, explicitRule);
+  if (rule === "mixed") return;
+
+  if (rule === "digits") {
+    if (!/^\d$/.test(key)) event.preventDefault();
+    return;
+  }
+
+  if (rule === "decimal") {
+    const current = String(event.currentTarget?.value ?? "");
+    if (/^\d$/.test(key)) return;
+    if (key === "." && !current.includes(".")) return;
+    event.preventDefault();
+    return;
+  }
+
+  if (rule === "signedDecimal") {
+    const current = String(event.currentTarget?.value ?? "");
+    const selStart = event.currentTarget?.selectionStart ?? 0;
+    if (/^\d$/.test(key)) return;
+    if (key === "." && !current.includes(".")) return;
+    if (key === "-" && selStart === 0 && !current.includes("-")) return;
+    event.preventDefault();
+    return;
+  }
+
+  if (rule === "letters") {
+    if (/[^A-Za-z\s.'-]/.test(key)) event.preventDefault();
+    return;
+  }
+
+  if (rule === "marathiLetters") {
+    if (REGEX.hasDigit.test(key)) event.preventDefault();
+  }
+};
+
+export const getFieldHtmlInputMode = (fieldName, explicitRule) => {
+  const rule = getFieldInputRule(fieldName, explicitRule);
+  if (rule === "digits") return "numeric";
+  if (rule === "decimal" || rule === "signedDecimal") return "decimal";
+  return undefined;
 };
 
 /**
@@ -78,6 +272,26 @@ export const validationRules = {
   requiredText: (message) =>
     stringPreprocess(
       z.string().refine((val) => val.trim().length > 0, { message })
+    ),
+
+  alphaName: ({
+    required = true,
+    requiredMessage = "This field is required.",
+    invalidMessage = "Numbers are not allowed. Please enter letters only.",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        if (REGEX.hasDigit.test(trimmed) || !REGEX.hasLetter.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
+        }
+      })
     ),
 
   optionalText: () =>
@@ -237,7 +451,7 @@ export const validationRules = {
           return;
         }
         const num = Number(trimmed);
-        if (!Number.isFinite(num) || num <= 0) {
+        if (!REGEX.positiveDecimal.test(trimmed) || !Number.isFinite(num) || num <= 0) {
           ctx.addIssue({ code: "custom", message: invalidMessage });
         }
       })
@@ -468,7 +682,10 @@ export const otpLoginVerifyValidationSchema = z.object({
 
 export const registrationValidationSchema = z
   .object({
-    name: validationRules.requiredText("Please enter name"),
+    name: validationRules.alphaName({
+      requiredMessage: "Please enter name",
+      invalidMessage: "Numbers are not allowed in Name.",
+    }),
     email: validationRules.email({
       required: true,
       requiredMessage: "Please enter email",
@@ -574,7 +791,10 @@ export const mandapStallValidationSchema = z
     identificationType: validationRules.requiredText("Please select Identification Type."),
     applicantId: validationRules.requiredText("Please enter Aadhaar Number / MahaSarathi ID."),
     gender: validationRules.requiredText("Please select Gender."),
-    applicantName: validationRules.requiredText("Please enter Applicant Full Name."),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Applicant Full Name.",
+      invalidMessage: "Numbers are not allowed in Applicant Full Name.",
+    }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
       invalidMessage: "Please enter valid 10 digit Mobile Number.",
@@ -679,7 +899,10 @@ export const movieShootingValidationSchema = z
       requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
     }),
     gender: validationRules.requiredText("Please select Gender."),
-    applicantName: validationRules.requiredText("Please enter Producer / Applicant Name."),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Producer / Applicant Name.",
+      invalidMessage: "Numbers are not allowed in Producer / Applicant Name.",
+    }),
     mobileNumber: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
       invalidMessage: "Please enter valid 10 digit Mobile Number.",
@@ -689,7 +912,10 @@ export const movieShootingValidationSchema = z
     nocToDate: validationRules.requiredText("Please select NOC To Date."),
     shootingTimeFrom: validationRules.requiredText("Please select Shooting Time From."),
     shootingTimeTo: validationRules.requiredText("Please select Shooting Time To."),
-    movieLanguage: validationRules.requiredText("Please enter Language of Movie."),
+    movieLanguage: validationRules.alphaName({
+      requiredMessage: "Please enter Language of Movie.",
+      invalidMessage: "Numbers are not allowed in Language of Movie.",
+    }),
     shootingLocation: validationRules.requiredText("Please enter Shooting Location."),
   })
   .passthrough()
@@ -710,7 +936,10 @@ export const roadCuttingValidationSchema = z
       requiredMessage: "Please enter Applicant Aadhaar Number.",
     }),
     gender: validationRules.requiredText("Please select Applicant Gender."),
-    applicantName: validationRules.requiredText("Please enter Applicant Full Name."),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Applicant Full Name.",
+      invalidMessage: "Numbers are not allowed in Applicant Full Name.",
+    }),
     applicantMobile: validationRules.mobile({
       requiredMessage: "Please enter Applicant Mobile Number.",
       invalidMessage: "Please enter valid 10 digit Applicant Mobile Number.",
@@ -745,7 +974,10 @@ export const roadCuttingValidationSchema = z
       invalidMessage: "Please enter a valid Excavation Depth.",
     }),
     excavationMethod: validationRules.requiredText("Please select Excavation Method."),
-    supervisorName: validationRules.requiredText("Please enter Site Supervisor / Engineer Name."),
+    supervisorName: validationRules.alphaName({
+      requiredMessage: "Please enter Site Supervisor / Engineer Name.",
+      invalidMessage: "Numbers are not allowed in Site Supervisor / Engineer Name.",
+    }),
     supervisorContact: validationRules.mobile({
       requiredMessage: "Please enter Supervisor Contact Number.",
       invalidMessage: "Please enter valid 10 digit Supervisor Contact Number.",
@@ -787,9 +1019,10 @@ export const storageLicenseValidationSchema = z
       requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID of Business Owner.",
     }),
     gender: validationRules.requiredText("Please select Gender."),
-    applicantName: validationRules.requiredText(
-      "Please enter Name of Applicant / Authorized Person."
-    ),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Name of Applicant / Authorized Person.",
+      invalidMessage: "Numbers are not allowed in Applicant Name.",
+    }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
       invalidMessage: "Please enter valid 10 digit Mobile Number.",
@@ -868,7 +1101,10 @@ export const newPropertyTaxAssessmentValidationSchema = z
       requiredMessage: "Please enter Owner Aadhaar Number.",
     }),
     gender: validationRules.requiredText("Please select Owner Gender."),
-    ownerName: validationRules.requiredText("Please enter Owner Full Name."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Full Name.",
+      invalidMessage: "Numbers are not allowed in Owner Full Name.",
+    }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Owner Mobile Number.",
     }),
@@ -890,6 +1126,24 @@ export const newPropertyTaxAssessmentValidationSchema = z
   })
   .passthrough()
   .superRefine((values, ctx) => {
+    const lat = Number(toCleanString(values.latitude));
+    if (toCleanString(values.latitude) && (!Number.isFinite(lat) || lat < -90 || lat > 90)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["latitude"],
+        message: "Please enter a valid latitude between -90 and 90.",
+      });
+    }
+
+    const lng = Number(toCleanString(values.longitude));
+    if (toCleanString(values.longitude) && (!Number.isFinite(lng) || lng < -180 || lng > 180)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["longitude"],
+        message: "Please enter a valid longitude between -180 and 180.",
+      });
+    }
+
     if (values.assessmentType === "OC_RECEIVED") {
       if (!toCleanString(values.ocOrderNumber)) {
         ctx.addIssue({
@@ -959,8 +1213,14 @@ export const propertyOwnershipTransferValidationSchema = (documentOptions = {}) 
   z
     .object({
       ownerId: validationRules.requiredText("Please enter Owner ID."),
-      ownerName: validationRules.requiredText("Please enter Owner Name."),
-      ownerNameMr: validationRules.requiredText("Please enter Owner Name in Marathi."),
+      ownerName: validationRules.alphaName({
+        requiredMessage: "Please enter Owner Name.",
+        invalidMessage: "Numbers are not allowed in Owner Name.",
+      }),
+      ownerNameMr: validationRules.alphaName({
+        requiredMessage: "Please enter Owner Name in Marathi.",
+        invalidMessage: "Numbers are not allowed in Owner Name in Marathi.",
+      }),
       gender: validationRules.requiredText("Please select Gender."),
       mobileNumber: validationRules.mobile({
         strict: true,
@@ -1035,7 +1295,10 @@ export const propertyTaxExemptionValidationSchema = z
       requiredMessage: "Please enter Owner Aadhaar Number.",
     }),
     gender: validationRules.requiredText("Please select Applicant Gender."),
-    ownerName: validationRules.requiredText("Please enter Owner Full Name."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Full Name.",
+      invalidMessage: "Numbers are not allowed in Owner Full Name.",
+    }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Owner Mobile Number.",
     }),
@@ -1073,7 +1336,10 @@ export const propertyTaxReassessmentValidationSchema = z
       invalidMessage: "Please enter valid 12 digit Owner Aadhaar Number.",
     }),
     gender: validationRules.requiredText("Please select Gender."),
-    ownerFullName: validationRules.requiredText("Please enter Owner Full Name."),
+    ownerFullName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Full Name.",
+      invalidMessage: "Numbers are not allowed in Owner Full Name.",
+    }),
     ownerMobile: validationRules.mobile({
       requiredMessage: "Please enter Owner Mobile No.",
       invalidMessage: "Please enter valid 10 digit Owner Mobile Number.",
@@ -1195,7 +1461,10 @@ export const drainageConnectionValidationSchema = z
     ownerAadhaar: validationRules.aadhaar({
       requiredMessage: "Please enter Owner Aadhaar Number.",
     }),
-    ownerName: validationRules.requiredText("Please enter Owner Name."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Name.",
+      invalidMessage: "Numbers are not allowed in Owner Name.",
+    }),
     gender: validationRules.requiredText("Please select Gender."),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
@@ -1224,7 +1493,10 @@ export const tradeLicenseValidationSchema = z
       requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID of Applicant.",
     }),
     gender: validationRules.requiredText("Please select Gender of Applicant."),
-    applicantName: validationRules.requiredText("Please enter Applicant Name."),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Applicant Name.",
+      invalidMessage: "Numbers are not allowed in Applicant Name.",
+    }),
     age: validationRules.integerMin(18, {
       requiredMessage: "Please enter Age of Applicant.",
       invalidMessage: "Please enter valid Age (18 or above).",
@@ -1302,6 +1574,12 @@ export const tradeLicenseValidationSchema = z
             path: [`partnerName_${i}`],
             message: `Please enter Business Partner Name for Sr. No. ${i}.`,
           });
+        } else if (REGEX.hasDigit.test(toCleanString(values[`partnerName_${i}`]))) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerName_${i}`],
+            message: `Numbers are not allowed in Business Partner Name for Sr. No. ${i}.`,
+          });
         }
         const partnerAadhaar = toCleanString(values[`partnerAadhaar_${i}`]);
         if (!partnerAadhaar) {
@@ -1352,7 +1630,10 @@ export const tradeLicenseModificationValidationSchema = z
       invalidMessage: "Please enter valid 12 digit Applicant Aadhaar Number.",
     }),
     applicantGender: validationRules.requiredText("Please select Gender of Applicant."),
-    applicantName: validationRules.requiredText("Please enter Name of Applicant."),
+    applicantName: validationRules.alphaName({
+      requiredMessage: "Please enter Name of Applicant.",
+      invalidMessage: "Numbers are not allowed in Applicant Name.",
+    }),
     email: validationRules.email({ required: false }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
@@ -1399,9 +1680,10 @@ export const tradeLicenseTransferValidationSchema = z
   .object({
     transferType: validationRules.requiredText("Please select Type of Transfer."),
     tradeLicenseNumber: validationRules.requiredText("Please enter Trade License Number."),
-    oldLicenseHolderName: validationRules.requiredText(
-      "Please enter Old License Holder Name."
-    ),
+    oldLicenseHolderName: validationRules.alphaName({
+      requiredMessage: "Please enter Old License Holder Name.",
+      invalidMessage: "Numbers are not allowed in Old License Holder Name.",
+    }),
     applicantAadhaar: validationRules.aadhaarOrMahaSarathi({
       requiredMessage: "Please enter Applicant Aadhaar Number / MahaSarathi ID.",
       invalidMessage: "Please enter valid 12 digit Applicant Aadhaar Number.",
@@ -1428,6 +1710,12 @@ export const tradeLicenseTransferValidationSchema = z
             code: "custom",
             path: [`partnerName_${i}`],
             message: `Please enter Partner Name for Sr. No. ${i}.`,
+          });
+        } else if (REGEX.hasDigit.test(toCleanString(values[`partnerName_${i}`]))) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerName_${i}`],
+            message: `Numbers are not allowed in Partner Name for Sr. No. ${i}.`,
           });
         }
         const aadhaar = toCleanString(values[`partnerAadhaar_${i}`]);
@@ -1457,7 +1745,10 @@ export const newWaterConnectionValidationSchema = z
     ownerAadhaar: validationRules.aadhaarOrMahaSarathi({
       requiredMessage: "Please enter Owner Aadhaar Number / MahaSarathi ID.",
     }),
-    ownerName: validationRules.requiredText("Please enter Owner Name."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Name.",
+      invalidMessage: "Numbers are not allowed in Owner Name.",
+    }),
     gender: validationRules.requiredText("Please select Gender."),
     mobileNumber: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
@@ -1480,7 +1771,10 @@ export const plumberEmpanelmentValidationSchema = z
     aadhaarOrMahaSarathi: validationRules.aadhaarOrMahaSarathi({
       requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
     }),
-    applicantFullName: validationRules.requiredText("Please enter Applicant's Full Name."),
+    applicantFullName: validationRules.alphaName({
+      requiredMessage: "Please enter Applicant's Full Name.",
+      invalidMessage: "Numbers are not allowed in Applicant's Full Name.",
+    }),
     gender: validationRules.requiredText("Please select Gender."),
     address: validationRules.requiredText("Please enter Address."),
     mobileNumber: validationRules.mobile({
@@ -1512,7 +1806,10 @@ export const waterDisconnectionValidationSchema = z
       requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
     }),
     gender: validationRules.requiredText("Please select Gender."),
-    ownerName: validationRules.requiredText("Please enter Owner Name (As per Aadhaar)."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner Name (As per Aadhaar).",
+      invalidMessage: "Numbers are not allowed in Owner Name.",
+    }),
     email: validationRules.email({ required: false }),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
@@ -1562,7 +1859,10 @@ export const waterReconnectionValidationSchema = z
       requiredMessage:
         "Please enter Property Owner's Aadhaar Number / MahaSarathi ID.",
     }),
-    ownerName: validationRules.requiredText("Please enter Owner's Name."),
+    ownerName: validationRules.alphaName({
+      requiredMessage: "Please enter Owner's Name.",
+      invalidMessage: "Numbers are not allowed in Owner's Name.",
+    }),
     gender: validationRules.requiredText("Please select Gender."),
     mobile: validationRules.mobile({
       requiredMessage: "Please enter Mobile Number.",
