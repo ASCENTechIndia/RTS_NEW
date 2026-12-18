@@ -1,7 +1,17 @@
 
-import React from "react";
-import { Formik, Form } from "formik";
+import React, { useRef } from "react";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+    drainageConnectionValidationSchema,
+    transliterateToMarathi,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+    useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
     Card,
@@ -15,39 +25,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import {useRef} from "react";
 const DEVANAGARI_DIGITS = ["०","१","२","३","४","५","६","७","८","९"];
 const toMarathiDigits = (str) =>
     str.replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-    if (!text.trim()) return "";
-    try {
-        const url =
-            "https://inputtools.google.com/request?" +
-            new URLSearchParams({
-                text,
-                itc: "mr-t-i0-und",
-                num: "1",
-                cp: "0",
-                cs: "1",
-                ie: "utf-8",
-                oe: "utf-8",
-                app: "demopage"
-            });
-
-        const res = await fetch(url);
-        const data = await res.json();
-
-        if (data[0] === "SUCCESS") {
-            // data[1] = [[ "original", ["मराठी", ...] ]]
-            return data[1][0][1][0];
-        }
-    } catch (err) {
-        console.error("Transliteration failed:", err);
-    }
-    return null; // null = failed, don't overwrite Marathi field
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const initialValues = {
     applicationNumber: "",
@@ -106,6 +88,8 @@ const FieldPair = ({
     translit = "text" // "text" | "digits" | "none"
 }) => {
     const Control = multiline ? Textarea : Input;
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
     const timerRef = useRef(null);
     const requestIdRef = useRef(0);
@@ -115,7 +99,12 @@ const FieldPair = ({
         const value = e.target.value;
         setFieldValue(name, value);
 
-        if (translit === "none" || marathiEditedRef.current) return;
+        if (marathiEditedRef.current) return;
+
+        if (translit === "none") {
+            setFieldValue(nameMr, value);
+            return;
+        }
 
         if (translit === "digits") {
             setFieldValue(nameMr, toMarathiDigits(value));
@@ -149,20 +138,23 @@ const FieldPair = ({
     return (
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
             {/* English Field */}
-            <div className="space-y-2">
+            <div className="space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-nowrap">
                     {label} {required && <span className="text-red-500">*</span>}
                 </Label>
 
                 <Control
+                    name={name}
                     type={multiline ? undefined : type}
                     value={values[name] || ""}
                     placeholder={placeholder || `Enter ${label}`}
                     maxLength={maxLength}
                     disabled={disabled}
                     onChange={handleEnglishChange}
-                    className={multiline ? "min-h-20 resize-y" : "w-full"}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
                 />
+                <FieldError name={name} />
             </div>
 
             {/* Marathi Field */}
@@ -193,42 +185,7 @@ const SectionHeader = ({ english, marathi }) => (
 
 const DrainageConnectionForm = () => {
 
-    const handleSubmit = async (values, { resetForm }) => {
-        const requiredFields = [
-            ["ownerAadhaar", "Please enter Owner Aadhaar Number."],
-            ["ownerName", "Please enter Owner Name."],
-            ["gender", "Please select Gender."],
-            ["mobile", "Please enter Mobile Number."],
-            ["propertyTaxNumber", "Please enter Property Tax Number."],
-            ["buildingUsage", "Please select Building Usage."],
-            ["drainageAddress", "Please enter Drainage Connection Address."],
-            ["connectionDiameter", "Please enter Connection Diameter."]
-        ];
-
-        for (const [field, message] of requiredFields) {
-            if (!String(values[field] || "").trim()) {
-                await Swal.fire({ text: message });
-                return;
-            }
-        }
-
-        if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-            await Swal.fire({ text: "Please enter valid 12 digit Aadhaar Number." });
-            return;
-        }
-
-        if (!/^\d{10}$/.test(values.mobile)) {
-            await Swal.fire({ text: "Please enter valid 10 digit Mobile Number." });
-            return;
-        }
-
-        if (!values.declarationAccepted) {
-            await Swal.fire({
-                text: "Please accept the declaration and affidavit."
-            });
-            return;
-        }
-
+    const handleSubmit = async (values) => {
         console.log("Drainage Application:", values);
 
         Swal.fire({
@@ -240,11 +197,13 @@ const DrainageConnectionForm = () => {
     return (
         <Formik
             initialValues={initialValues}
+            validate={zodToFormikValidate(drainageConnectionValidationSchema)}
             onSubmit={handleSubmit}
             enableReinitialize
         >
             {({ values, setFieldValue, resetForm }) => (
                 <Form className="w-full">
+                    <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
                         <CardHeader className="border-b bg-white">
@@ -276,7 +235,7 @@ const DrainageConnectionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={12}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -290,7 +249,7 @@ const DrainageConnectionForm = () => {
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="gender">
                                             <Label>Gender <span className="text-red-500">*</span></Label>
                                             <div className="flex flex-wrap gap-5 pt-2">
                                                 {["Male", "Female", "Other"].map((item) => (
@@ -305,6 +264,7 @@ const DrainageConnectionForm = () => {
                                                     </label>
                                                 ))}
                                             </div>
+                                            <FieldError name="gender" />
                                         </div>
 
                                         <div className="space-y-2">
@@ -338,7 +298,7 @@ const DrainageConnectionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -369,7 +329,7 @@ const DrainageConnectionForm = () => {
                                         nameMr="approvalNumberMr"
                                         values={values}
                                         setFieldValue={setFieldValue}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -380,11 +340,11 @@ const DrainageConnectionForm = () => {
                                         values={values}
                                         setFieldValue={setFieldValue}
                                         required
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="buildingUsage">
                                             <Label>Building Usage <span className="text-red-500">*</span></Label>
                                             <div className="flex flex-wrap gap-5 pt-2">
                                                 {["Residential", "Commercial"].map((item) => (
@@ -399,6 +359,7 @@ const DrainageConnectionForm = () => {
                                                     </label>
                                                 ))}
                                             </div>
+                                            <FieldError name="buildingUsage" />
                                         </div>
 
                                         <div className="space-y-2">
@@ -429,7 +390,7 @@ const DrainageConnectionForm = () => {
                                         nameMr="plumberNumberMr"
                                         values={values}
                                         setFieldValue={setFieldValue}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -452,7 +413,7 @@ const DrainageConnectionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
                                 </div>
                             </section>
@@ -478,6 +439,28 @@ const DrainageConnectionForm = () => {
                                     <div className="rounded-md bg-gray-50 p-3 text-sm leading-7">
                                         सदर जलनिस्सारण जोडणीचा वापर केवळ नमूद उद्देशासाठी करीन व अन्य वापर आढळल्यास कारवाईस पात्र राहीन, याची मला जाणीव आहे.
                                     </div>
+                                </div>
+
+                                <div className="px-4 pb-4" data-field="declarationAccepted">
+                                    <div className="flex items-start gap-3 rounded-md border bg-white p-4">
+                                        <input
+                                            type="checkbox"
+                                            id="declarationAccepted"
+                                            name="declarationAccepted"
+                                            checked={values.declarationAccepted}
+                                            onChange={(e) => setFieldValue("declarationAccepted", e.target.checked)}
+                                            className="mt-1 h-4 w-4"
+                                        />
+                                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                                            <label htmlFor="declarationAccepted" className="cursor-pointer">
+                                                I accept the declaration and affidavit. <span className="text-red-500">*</span>
+                                            </label>
+                                            <label htmlFor="declarationAccepted" className="cursor-pointer">
+                                                मी स्वयंघोषणापत्र व शपथपत्र स्वीकारले आहे. <span className="text-red-500">*</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <FieldError name="declarationAccepted" />
                                 </div>
                             </section>
 
@@ -547,7 +530,11 @@ const DrainageConnectionForm = () => {
                                             <Label className="font-medium whitespace-nowrap">Gat No. / Survey No. / CTS No.</Label>
                                             <Input
                                                 value={values.gatSurveyCtsNumber}
-                                                onChange={(e) => setFieldValue("gatSurveyCtsNumber", e.target.value)}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setFieldValue("gatSurveyCtsNumber", val);
+                                                    setFieldValue("gatSurveyCtsNumberMr", val);
+                                                }}
                                             />
                                         </div>
                                         <div className="space-y-2">
@@ -582,6 +569,7 @@ const DrainageConnectionForm = () => {
                                         values={values}
                                         setFieldValue={setFieldValue}
                                         required
+                                        translit="none"
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

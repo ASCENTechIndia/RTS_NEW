@@ -1,1761 +1,1580 @@
 import { z } from "zod";
+import Swal from "sweetalert2";
 
-const mobileRegex = /^\d{10}$/;
-const aadharRegex = /^\d{12}$/;
-const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const pincodeRegex = /^\d{6}$/;
+/* ============================================================================
+ * GLOBAL REGEX PATTERNS & SHARED PRIMITIVE RULES
+ * ============================================================================ */
 
-const ALLOWED_TLDS = new Set([
-  "com", "org", "net", "edu", "gov", "mil", "int",
-  "in", "co.in", "net.in", "org.in", "gov.in", "ac.in", "edu.in", "res.in",
-  "io", "co", "us", "uk", "co.uk", "info", "biz", "me", "app", "dev",
-]);
+export const REGEX = {
+  mobile: /^\d{10}$/,
+  strictMobile: /^[6-9]\d{9}$/,
+  aadhaar: /^\d{12}$/,
+  digitsOnly: /^\d+$/,
+  asciiAlphanumericId: /^[A-Za-z0-9/_-]+$/,
+  email: /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/,
+  pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/,
+  pincode: /^\d{6}$/,
+  positiveDecimal: /^\d+(\.\d+)?$/,
+};
 
-const hasValidTld = (email) => {
-  const parts = String(email || "").toLowerCase().split("@");
-  if (parts.length !== 2) return false;
-  const domain = parts[1];
-  const tldCandidates = domain.split(".");
-  for (let i = 0; i < tldCandidates.length; i++) {
-    const candidate = tldCandidates.slice(i).join(".");
-    if (ALLOWED_TLDS.has(candidate)) return true;
-  }
+/**
+ * Returns true when text contains numbers, mixed alphanumeric codes (e.g. PAN, IDs),
+ * emails, or URLs that must never be transliterated to Marathi.
+ */
+export const isNonTranslatableText = (text = "") => {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return false;
+  if (trimmed.includes("@") || /^(https?:\/\/|www\.)/i.test(trimmed)) return true;
+  if (/\d/.test(trimmed)) return true;
+  if (/[A-Za-z]\d|\d[A-Za-z]/.test(trimmed)) return true;
   return false;
 };
 
-const emailValidationAlt = z.string()
-  .transform((val) => {
-    if (!val) return val;
-    return val.trim().toLowerCase();
-  })
-  .refine((val) => val && val.length > 0, "Email ID is required")
-  .refine((val) => emailRegex.test(val), "Invalid Email Address")
-  .refine((val) => hasValidTld(val), "Invalid Email Address");
+/**
+ * Transliterates plain English text to Marathi via Google Input Tools,
+ * returning numbers, alphanumeric mixes, PANs, mobile numbers, emails,
+ * and URLs unchanged in English instead of translating them.
+ */
+export const transliterateToMarathi = async (text) => {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return "";
+  if (isNonTranslatableText(trimmed)) return String(text ?? "");
 
-const emailValidation = z.string()
-  .min(1, "Email ID is required")
-  .transform((val) => {
-    if (!val) return val;
-    return val.trim().toLowerCase();
-  })
-  .refine((val) => val && val.length > 0, "Email ID is required")
-  .refine((val) => emailRegex.test(val), "Invalid Email Address");
+  try {
+    const url =
+      "https://inputtools.google.com/request?" +
+      new URLSearchParams({
+        text: trimmed,
+        itc: "mr-t-i0-und",
+        num: "1",
+        cp: "0",
+        cs: "1",
+        ie: "utf-8",
+        oe: "utf-8",
+        app: "demopage",
+      });
 
-const emailValidationCaseSensitive = z.string()
-  .min(1, "Email ID is required")
-  .transform((val) => val.trim())
-  .refine((val) => val && val.length > 0, "Email ID is required")
-  .refine((val) => emailRegex.test(val), "Invalid Email Address");
+    const res = await fetch(url);
+    const data = await res.json();
 
-const MAX_EMAIL_LENGTH = 254;
-const emailValidationWithMaxLength = z.string()
-  .min(1, "Email ID is required")
-  .transform((val) => val.trim().toLowerCase())
-  .refine((val) => val && val.length > 0, "Email ID is required")
-  .refine((val) => val.length <= MAX_EMAIL_LENGTH, `Email cannot exceed ${MAX_EMAIL_LENGTH} characters`)
-  .refine((val) => emailRegex.test(val), "Invalid Email Address");
+    if (data[0] === "SUCCESS") {
+      return data[1][0][1][0];
+    }
+  } catch (err) {
+    console.error("Transliteration failed:", err);
+  }
+  return null;
+};
 
-export const propertySearchValidationSchema = z.object({
-  ptn: z.string()
-    .min(1, "Property Number is required")
-    .refine((val) => val !== undefined && val !== null && val !== "", {
-      message: "Please enter Property Number",
-    }),
-  subcode: z.string().optional(),
-});
+const toCleanString = (val) => {
+  if (val === undefined || val === null) return "";
+  return String(val).trim();
+};
 
-export const applicantDetailsValidationSchema = z.object({
-  applicantName: z.string()
-    .min(1, "Applicant Name is required")
-    .refine((val) => val !== undefined && val !== null && val !== "", {
-      message: "Please enter Applicant Name",
-    }),
-  mobileNo: z.string()
-    .min(1, "Mobile Number is required")
-    .regex(mobileRegex, "Mobile Number must be 10 digits")
-    .refine((val) => val !== undefined && val !== null && val !== "", {
-      message: "Please enter Mobile Number",
-    }),
-  emailId: emailValidationAlt,
-  zoneId: z.string()
-    .min(1, "Please select a Zone")
-    .refine((val) => val !== undefined && val !== null && val !== "" && val !== "0" && val !== "-1", {
-      message: "Please select a Zone",
-    }),
-});
+const stringPreprocess = (schema) =>
+  z.preprocess((val) => (val === undefined || val === null ? "" : String(val)), schema);
 
-export const documentValidationSchema = z.array(
-  z.object({
-    id: z.union([z.number(), z.string()]).optional(),
-    docId: z.union([z.number(), z.string()]).optional(),
-    docName: z.string().optional().default(""),
-    docType: z.string().optional(),
-    fileBuffer: z.any().optional(),
-    file: z.any().nullable().optional(),
-  })
-).refine((docs) => {
-  return docs && docs.length > 0 && docs.every(doc => doc.file !== null && doc.file !== undefined && doc.file !== "");
-}, {
-  message: "All documents are compulsory. Please upload all required documents.",
-});
+export const validationRules = {
+  requiredText: (message) =>
+    stringPreprocess(
+      z.string().refine((val) => val.trim().length > 0, { message })
+    ),
 
-export const propertyTransferSearchSchema = z.object({
-  ptn: z.string()
-    .min(1, "Please enter Property Number")
-    .default("")
-    .refine((val) => val && val.trim() !== "", "Please enter Property Number"),
-  subcode: z.string().optional().default(""),
-});
+  optionalText: () =>
+    stringPreprocess(z.string().optional().default("")),
 
-export const propertyTransferApplicantSchema = z.object({
-  newOwnerName: z.string()
-    .min(1, "Please enter Owner Name")
-    .default("")
-    .refine((val) => val && val.trim() !== "", "Please enter Owner Name"),
-  emailId: emailValidationAlt,
-  newAddress: z.string()
-    .min(1, "Please enter Address")
-    .default("")
-    .refine((val) => val && val.trim() !== "", "Please enter Address"),
-  mobileNo: z.string()
-    .min(1, "Please enter Mobile Number")
-    .regex(mobileRegex, "Mobile Number must be 10 digits")
-    .default("")
-    .refine((val) => val && val.trim() !== "", "Please enter Mobile Number"),
-  aadharNo: z.string()
-    .optional()
-    .default("")
-    .refine((val) => {
-      if (!val || val.trim() === "") return true;
-      return aadharRegex.test(val);
-    }, "Aadhar Number must be 12 digits"),
-  transferType: z.string()
-    .min(1, "Please select Transfer Type")
-    .default("")
-    .refine((val) => val && val.trim() !== "", "Please select Transfer Type"),
-  zoneId: z.string()
-    .min(1, "Please select a Zone")
-    .refine((val) => val !== undefined && val !== null && val !== "" && val !== "0" && val !== "-1", {
-      message: "Please select a Zone",
-    }),
-});
-
-export const propertyTransferDocumentValidationSchema = z.array(
-  z.object({
-    docId: z.union([z.string(), z.number()]).default(0),
-    docName: z.string().default(""),
-    docType: z.string().optional().default("PDF"),
-    fileBuffer: z.any().optional(),
-    file: z.any().nullable().optional(),
-  })
-).refine((docs) => {
-  return docs && docs.length > 0 && docs.some(doc => doc.file !== null && doc.file !== undefined && doc.file !== "");
-}, {
-  message: "Please upload at least one document",
-});
-
-export const propertyRebateValidationSchema = z.object({
-  applicantName: z.string()
-    .min(1, "Applicant Name cannot be blank")
-    .refine((val) => val && val.trim() !== "", "Applicant Name cannot be blank"),
-  mobileNo: z.string()
-    .min(1, "Mobile Number cannot be blank")
-    .regex(mobileRegex, "Invalid Mobile Number"),
-  emailId: emailValidationAlt,
-  aadharNo: z.string()
-    .optional()
-    .refine((val) => {
-      if (!val || val.trim() === "") return true;
-      return aadharRegex.test(val);
-    }, "Please enter valid Aadhar No"),
-  pincode: z.string()
-    .min(1, "Pincode cannot be blank")
-    .regex(/^\d{6}$/, "Invalid Pincode"),
-  rebateType: z.string()
-    .refine((val) => {
-      return true;
-    }, "Please Select Rebate Type"),
-  remark: z.string()
-    .min(1, "Remark cannot be blank"),
-  landHolder: z.string().optional(),
-  structureHolder: z.string().optional(),
-  ownerDetails: z.string().optional(),
-  address: z.string().optional(),
-  zoneId: z.string()
-    .min(1, "Please select a Zone")
-    .refine((val) => val !== undefined && val !== null && val !== "" && val !== "0" && val !== "-1", {
-      message: "Please select a Zone",
-    }),
-});
-
-
-export const serviceApplicationValidationSchema = (
-  serviceId,
-) =>
-  z
-    .object({
-      appName: z
-        .string()
-        .trim()
-        .min(
-          1,
-          "Please Enter Application Name",
-        ),
-
-      address: z
-        .string()
-        .optional()
-        .default(""),
-
-      mobile: z
-        .string()
-        .trim()
-        .min(
-          1,
-          "Please Enter Mobile No",
-        )
-        .regex(
-          mobileRegex,
-          "Mobile Number must be 10 digits",
-        ),
-
-      email:emailValidationAlt  ,
-
-      aadharNo: z
-        .string()
-        .optional()
-        .default("")
-        .refine(
-          (value) => {
-            if (!value?.trim()) {
-              return true;
-            }
-
-            return aadharRegex.test(
-              value.trim(),
-            );
-          },
-          {
-            message:
-              "Aadhar Number must be 12 digits",
-          },
-        ),
-
-      refNo: z
-        .string()
-        .optional()
-        .default(""),
-
-      zoneId: z
-        .string()
-        .optional()
-        .default(""),
-
-      sectorId: z
-        .string()
-        .optional()
-        .default(""),
-
-      villageId: z
-        .string()
-        .optional()
-        .default(""),
-
-      locality: z
-        .string()
-        .optional()
-        .default(""),
-
-      landmark: z
-        .string()
-        .optional()
-        .default(""),
-
-      pincode: z
-        .string()
-        .optional()
-        .default(""),
-
-      documents: documentValidationSchema,
-    })
-    .superRefine((values, ctx) => {
-      const isSectorService = [
-        "60",
-        "62",
-      ].includes(String(serviceId));
-
-      const isAddressService = [
-        "41",
-        "461",
-      ].includes(String(serviceId));
-
-      /*
-       * Service 60 / 62
-       * Sector + Village required
-       */
-      if (isSectorService) {
-        if (
-          !values.sectorId ||
-          values.sectorId === "0" ||
-          values.sectorId === "-1"
-        ) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["sectorId"],
-            message:
-              "Please select Sector",
-          });
+  mobile: ({
+    required = true,
+    strict = false,
+    requiredMessage = "Please enter Mobile Number.",
+    invalidMessage = "Please enter valid 10 digit Mobile Number.",
+  } = {}) => {
+    const pattern = strict ? REGEX.strictMobile : REGEX.mobile;
+    return stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
         }
-
-        if (
-          !values.villageId ||
-          values.villageId === "0" ||
-          values.villageId === "-1"
-        ) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["villageId"],
-            message:
-              "Please select Village",
-          });
+        if (!pattern.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
         }
-      } else {
-        /*
-         * Other services
-         * Prabhag required
-         */
-        if (
-          !values.zoneId ||
-          values.zoneId === "0" ||
-          values.zoneId === "-1"
-        ) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["zoneId"],
-            message:
-              "Please select Prabhag",
-          });
+      })
+    );
+  },
+
+  aadhaar: ({
+    required = true,
+    requiredMessage = "Please enter Aadhaar Number.",
+    invalidMessage = "Please enter valid 12 digit Aadhaar Number.",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
         }
-      }
-
-      /*
-       * Service 41 / 461
-       * Address + Locality + Landmark + Pincode
-       */
-      if (isAddressService) {
-        if (!values.address?.trim()) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["address"],
-            message:
-              "Please Enter Area",
-          });
+        if (!REGEX.aadhaar.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
         }
+      })
+    ),
 
-        if (!values.locality?.trim()) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["locality"],
-            message:
-              "Please Enter Locality",
-          });
+  aadhaarOrMahaSarathi: ({
+    required = true,
+    requiredMessage = "Please enter Aadhaar Number / MahaSarathi ID.",
+    invalidMessage = "Please enter valid 12 digit Aadhaar Number.",
+    invalidAlphanumericMessage = "Please enter valid alphanumeric ID (English letters and numbers only).",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
         }
-
-        if (!values.landmark?.trim()) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["landmark"],
-            message:
-              "Please Enter LandMark",
-          });
+        if (REGEX.digitsOnly.test(trimmed)) {
+          if (trimmed.length !== 12) {
+            ctx.addIssue({ code: "custom", message: invalidMessage });
+          }
+          return;
         }
-
-        if (!values.pincode?.trim()) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["pincode"],
-            message:
-              "Please Enter Pincode",
-          });
-        } else if (
-          !/^\d{6}$/.test(
-            values.pincode,
-          )
-        ) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            path: ["pincode"],
-            message:
-              "Invalid Pincode",
-          });
+        if (!REGEX.asciiAlphanumericId.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidAlphanumericMessage });
         }
-      }
-    });
+      })
+    ),
 
+  pan: ({
+    required = false,
+    requiredMessage = "Please enter PAN Number.",
+    invalidMessage = "Please enter valid PAN Number (e.g. ABCDE1234F).",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim().toUpperCase();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        if (!REGEX.pan.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
+        }
+      })
+    ),
 
+  email: ({
+    required = false,
+    requiredMessage = "Please enter Email ID.",
+    invalidMessage = "Please enter a valid Email ID.",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        if (!REGEX.email.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
+        }
+      })
+    ),
 
+  otp: ({
+    min = 4,
+    max = 6,
+    required = true,
+    requiredMessage = "Please enter OTP.",
+    invalidMessage,
+  } = {}) => {
+    const pattern = new RegExp(`^\\d{${min},${max}}$`);
+    const fallbackMsg =
+      min === max
+        ? `Please enter a valid ${min}-digit OTP.`
+        : `Please enter valid OTP (${min} to ${max} digits).`;
+
+    return stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        if (!pattern.test(trimmed)) {
+          ctx.addIssue({ code: "custom", message: invalidMessage || fallbackMsg });
+        }
+      })
+    );
+  },
+
+  positiveNumber: ({
+    required = true,
+    requiredMessage = "This field is required.",
+    invalidMessage = "Value must be greater than zero.",
+  } = {}) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        const num = Number(trimmed);
+        if (!Number.isFinite(num) || num <= 0) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
+        }
+      })
+    ),
+
+  integerMin: (
+    min,
+    {
+      required = true,
+      requiredMessage = "Please enter a valid number.",
+      invalidMessage = `Value must be ${min} or above.`,
+    } = {}
+  ) =>
+    stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          if (required) {
+            ctx.addIssue({ code: "custom", message: requiredMessage });
+          }
+          return;
+        }
+        if (!REGEX.digitsOnly.test(trimmed) || Number(trimmed) < min) {
+          ctx.addIssue({ code: "custom", message: invalidMessage });
+        }
+      })
+    ),
+
+  acceptedCheckbox: (message = "Please accept the declaration and undertaking.") =>
+    z.preprocess((v) => Boolean(v), z.boolean()).refine((v) => v === true, { message }),
+
+  selectOption: (label = "an option") =>
+    stringPreprocess(
+      z.string().refine(
+        (val) => {
+          const t = val.trim();
+          return t !== "" && t !== "0" && t !== "-1";
+        },
+        { message: `Please select ${label}` }
+      )
+    ),
+};
 
 export const commonValidationSchema = {
-  mobile: z.string()
-    .min(1, "Mobile Number is required")
-    .regex(mobileRegex, "Mobile Number must be 10 digits"),
-
-  // aadhar: z.string()
-  //   .min(1, "Aadhar Card No is required")
-  //   .regex(aadharRegex, "Aadhar Card No must be 12 digits"),
-
-  // email: z.string()
-  //   .min(1, "Email ID is required")
-  //   .regex(emailRegex, "Invalid Email Address"),
-
-  pincode: z.string()
-    .min(1, "Pincode is required")
-    .regex(pincodeRegex, "Invalid Pincode"),
-
-  name: z.string()
-    .min(1, "Name is required")
-    .max(200, "Name cannot exceed 200 characters"),
-
-  address: z.string()
-    .min(1, "Address is required")
-    .max(500, "Address cannot exceed 500 characters"),
-
-  // selectOption: z.string()
-  //   .min(1, "Please select an option")
-  //   .refine((val) => val !== "0" && val !== "-1" && val !== "", {
-  //     message: "Please select a valid option",
-  //   }),
-  selectOption: (label = "an option") =>
-    z.string()
-      .min(1, `Please select ${label}`)
-      .refine(
-        (val) =>
-          val !== undefined &&
-          val !== null &&
-          val !== "" &&
-          val !== "0" &&
-          val !== "-1",
-        { message: `Please select ${label}` }
-      ),
-};
-
-export const createPersonValidationSchema = (personType) => {
-  const prefix = personType === "priest" ? "Priest" : 
-                  personType === "husband" ? "Husband" :
-                  personType === "wife" ? "Wife" :
-                  personType === "witness1" ? "Witness 1" :
-                  personType === "witness2" ? "Witness 2" : "Witness 3";
-
-  const requiresAadharEmail = personType === "husband" || personType === "wife";
-  const requiresBeforeMarriageDocs = personType === "husband" || personType === "wife";
-  
-  return z.object({
-    photo: z.any().nullable().optional(),
-    photoPreview: z.string().optional(),
-    thumb: z.any().nullable().optional(),
-    thumbPreview: z.string().optional(),
-    englishFirstName: z.string().min(1, `${prefix}: English First Name is required`),
-    englishMiddleName: z.string().min(1, `${prefix}: English Middle Name is required`),
-    englishLastName: z.string().min(1, `${prefix}: English Last Name is required`),
-    marathiFirstName: z.string().min(1, `${prefix}: Marathi First Name is required`),
-    marathiMiddleName: z.string().min(1, `${prefix}: Marathi Middle Name is required`),
-    marathiLastName: z.string().min(1, `${prefix}: Marathi Last Name is required`),
-    aadharNo: requiresAadharEmail 
-      ? z.string().min(1, `${prefix}: Aadhar Card No is required`).regex(aadharRegex, `${prefix}: Aadhar Card No must be 12 digits`)
-      : z.string().optional(),
-    // contact: commonValidationSchema.mobile,
-    contact: z.string()
-      .min(1, `${prefix}: Mobile Number is required`)
-      .regex(mobileRegex, `${prefix}: Mobile Number must be 10 digits`),
-    email: requiresAadharEmail
-      ? emailValidationAlt
-      : z.string().optional(),
-    birthDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-      .refine((val) => val !== null && val !== undefined && val !== "", {
-        message: `${prefix}: Date of Birth is required`,
-      }),
-    age: z.string().optional(),
-    documentType: z.string().optional(),
-    documentNo: z.string().optional(),
-    relation: z.string().optional(),
-    maritalStatus: z.string().optional(),
-    disability: z.string().optional(),
-    birthReligion: z.string().optional(),
-    adoptedReligion: z.string().optional(),
-    // englishAddress: commonValidationSchema.address,
-    englishAddress: z.string().min(1, `${prefix}: English Address is required`),
-    // marathiAddress: commonValidationSchema.address,
-    marathiAddress: z.string().min(1, `${prefix}: Marathi Address is required`),
-    idDocument: requiresBeforeMarriageDocs
-      ? z.string().min(1, `${prefix}: Please Select ID Document`)
-      : z.string().optional(),
-    idDocumentFile: requiresBeforeMarriageDocs
-      ? z.any().nullable().optional()
-      : z.any().nullable().optional(),
-      
-    addressDocument: requiresBeforeMarriageDocs
-      ? z.string().min(1, `${prefix}: Please Select Address Document`)
-      : z.string().optional(),
-    addressDocumentFile: requiresBeforeMarriageDocs
-      ? z.any().nullable().optional()
-      : z.any().nullable().optional(),
-      
-    ageDocument: requiresBeforeMarriageDocs
-      ? z.string().min(1, `${prefix}: Please Select Age Document`)
-      : z.string().optional(),
-    ageDocumentFile: requiresBeforeMarriageDocs
-      ? z.any().nullable().optional()
-      : z.any().nullable().optional(),
-  });
-};
-
-export const priestValidationSchema = z.object({
-  englishFirstName: z.string().min(1, "Priest: English First Name is required"),
-  englishMiddleName: z.string().min(1, "Priest: English Middle Name is required"),
-  englishLastName: z.string().min(1, "Priest: English Last Name is required"),
-  marathiFirstName: z.string().min(1, "Priest: Marathi First Name is required"),
-  marathiMiddleName: z.string().min(1, "Priest: Marathi Middle Name is required"),
-  marathiLastName: z.string().min(1, "Priest: Marathi Last Name is required"),
-  age: z.string()
-    .min(1, "Priest: Age is required")
-    .regex(/^\d+$/, "Priest: Age must be a valid number")
-    .refine((val) => Number(val) >= 18, {
-      message: "Priest: Age must be 18 years or greater",
-    }),
-  // birthReligion: commonValidationSchema.selectOption,
-  birthReligion: commonValidationSchema.selectOption("Religion"),
-  // englishAddress: commonValidationSchema.address,
-  englishAddress: z.string().min(1, `Priest: English Address is required`),
-  // marathiAddress: commonValidationSchema.address,
-  marathiAddress: z.string().min(1, `Priest: Marathi Address is required`),
-});
-
-export const applicationValidationSchema = z.object({
-  // zone: commonValidationSchema.selectOption,
-  zone: commonValidationSchema.selectOption("Zone"),
-  // applicantFirstName: commonValidationSchema.name,
-  applicantFirstName: z.string().min(1, `Applicant First Name is required`),
-  // applicantMiddleName: commonValidationSchema.name,
-  applicantMiddleName: z.string().min(1, `Applicant Middle Name is required`),
-  // applicantLastName: commonValidationSchema.name,
-  applicantLastName: z.string().min(1, `Applicant Last Name is required`),
-  mobileNo: commonValidationSchema.mobile,
-  address: commonValidationSchema.address,
-  marriageDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-    .refine((val) => val !== null && val !== undefined && val !== "", {
-      message: "Marriage Date is required",
-    }),
-  // marriagePlaceEnglish: commonValidationSchema.address,
-  // marriagePlaceMarathi: commonValidationSchema.address,
-  marriagePlaceEnglish: z.string()
-  .min(1, "Marriage Place English is required")
-  .max(500, "Marriage Place English cannot exceed 500 characters"),
-
-  marriagePlaceMarathi: z.string()
-    .min(1, "Marriage Place Marathi is required")
-    .max(500, "Marriage Place Marathi cannot exceed 500 characters"),
-
-  documents: z.array(
-    z.object({
-      id: z.union([z.number(), z.string()]).optional(),
-      selected: z.boolean().optional(),
-      documentType: z.string().optional(),
-      file: z.any().nullable().optional(),
-    })
-  ).optional(),
-});
-
-export const documentGridValidationSchema = z.array(
-  z.object({
-    id: z.union([z.number(), z.string()]).optional(),
-    selected: z.boolean().optional(),
-    documentType: z.string().optional(),
-    file: z.any().nullable().optional(),
-  })
-).refine((docs) => {
-  if (!docs || docs.length === 0) return false;
-  const selectedDocs = docs.filter(doc => doc.selected === true);
-  if (selectedDocs.length === 0) return false;
-  const allHaveFile = selectedDocs.every(doc => doc.file !== null && doc.file !== undefined);
-  return allHaveFile;
-}, {
-  message: "Please select at least one document and upload the corresponding file.",
-});
-
-export const husbandAgeValidation = z.object({
-  marriageDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-    .refine((val) => val !== null && val !== undefined && val !== "", {
-      message: "Marriage Date is required to calculate age",
-    }),
-  birthDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-    .refine((val) => val !== null && val !== undefined && val !== "", {
-      message: "Husband: Date of Birth is required",
-    }),
-}).refine((data) => {
-  if (!data.marriageDate || !data.birthDate) return false;
-  const marriage = new Date(data.marriageDate);
-  const birth = new Date(data.birthDate);
-  if (isNaN(marriage) || isNaN(birth)) return false;
-  let age = marriage.getFullYear() - birth.getFullYear();
-  const monthDiff = marriage.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && marriage.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age >= 21;
-}, {
-  message: "Husband: Age must be 21 years or greater. Please enter a valid Date of Birth",
-});
-
-export const wifeAgeValidation = z.object({
-  marriageDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-    .refine((val) => val !== null && val !== undefined && val !== "", {
-      message: "Marriage Date is required to calculate age",
-    }),
-  birthDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-    .refine((val) => val !== null && val !== undefined && val !== "", {
-      message: "Wife: Date of Birth is required",
-    }),
-}).refine((data) => {
-  if (!data.marriageDate || !data.birthDate) return false;
-  const marriage = new Date(data.marriageDate);
-  const birth = new Date(data.birthDate);
-  if (isNaN(marriage) || isNaN(birth)) return false;
-  let age = marriage.getFullYear() - birth.getFullYear();
-  const monthDiff = marriage.getMonth() - birth.getMonth();
-  if (monthDiff < 0 || (monthDiff === 0 && marriage.getDate() < birth.getDate())) {
-    age--;
-  }
-  return age >= 18;
-}, {
-  message: "Wife: Age must be 18 years or greater. Please enter a valid Date of Birth",
-});
-
-export const witnessAgeValidation = (witnessNumber) => {
-  const prefix = `Witness ${witnessNumber}`;
-  return z.object({
-    marriageDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-      .refine((val) => val !== null && val !== undefined && val !== "", {
-        message: "Marriage Date is required to calculate age",
-      }),
-    birthDate: z.union([z.string(), z.date(), z.null(), z.undefined()])
-      .refine((val) => val !== null && val !== undefined && val !== "", {
-        message: `${prefix}: Date of Birth is required`,
-      }),
-  }).refine((data) => {
-    if (!data.marriageDate || !data.birthDate) return false;
-    const marriage = new Date(data.marriageDate);
-    const birth = new Date(data.birthDate);
-    if (isNaN(marriage) || isNaN(birth)) return false;
-    let age = marriage.getFullYear() - birth.getFullYear();
-    const monthDiff = marriage.getMonth() - birth.getMonth();
-    if (monthDiff < 0 || (monthDiff === 0 && marriage.getDate() < birth.getDate())) {
-      age--;
-    }
-    return age >= 18;
-  }, {
-    message: `${prefix}: Age must be 18 years or greater. Please enter a valid Date of Birth`,
-  });
-};
-
-export const marriageRegistrationSchema = z.object({
-  application: applicationValidationSchema,
-  husband: createPersonValidationSchema("husband"),
-  wife: createPersonValidationSchema("wife"),
-  witness1: createPersonValidationSchema("witness1"),
-  witness2: createPersonValidationSchema("witness2"),
-  witness3: createPersonValidationSchema("witness3"),
-  priest: priestValidationSchema,
-})
-.superRefine((data, ctx) => {
-  const result = husbandAgeValidation.safeParse({
-    marriageDate: data.application.marriageDate,
-    birthDate: data.husband.birthDate,
-  });
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      ctx.addIssue({
-        ...issue,
-        path: ["husband", "birthDate"],
-      });
-    });
-  }
-})
-.superRefine((data, ctx) => {
-  const result = wifeAgeValidation.safeParse({
-    marriageDate: data.application.marriageDate,
-    birthDate: data.wife.birthDate,
-  });
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      ctx.addIssue({
-        ...issue,
-        path: ["wife", "birthDate"],
-      });
-    });
-  }
-})
-.superRefine((data, ctx) => {
-  const result = witnessAgeValidation(1).safeParse({
-    marriageDate: data.application.marriageDate,
-    birthDate: data.witness1.birthDate,
-  });
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      ctx.addIssue({
-        ...issue,
-        path: ["witness1", "birthDate"],
-      });
-    });
-  }
-})
-.superRefine((data, ctx) => {
-  const result = witnessAgeValidation(2).safeParse({
-    marriageDate: data.application.marriageDate,
-    birthDate: data.witness2.birthDate,
-  });
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      ctx.addIssue({
-        ...issue,
-        path: ["witness2", "birthDate"],
-      });
-    });
-  }
-})
-.superRefine((data, ctx) => {
-  const result = witnessAgeValidation(3).safeParse({
-    marriageDate: data.application.marriageDate,
-    birthDate: data.witness3.birthDate,
-  });
-  if (!result.success) {
-    result.error.issues.forEach((issue) => {
-      ctx.addIssue({
-        ...issue,
-        path: ["witness3", "birthDate"],
-      });
-    });
-  }
-});
-
-
-export const step0ValidationSchema = z.object({
-  firstName: z.string()
-    .min(1, "First Name can not be blank")
-    .refine((val) => val && val.trim() !== "", "First Name can not be blank"),
-  
-  firstNameM: z.string()
-    .min(1, "First Name in Marathi can not be blank")
-    .refine((val) => val && val.trim() !== "", "First Name in Marathi can not be blank"),
-  
-  middleName: z.string()
-    .min(1, "Middle Name can not be blank")
-    .refine((val) => val && val.trim() !== "", "Middle Name can not be blank"),
-  
-  middleNameM: z.string()
-    .min(1, "Middle Name in Marathi can not be blank")
-    .refine((val) => val && val.trim() !== "", "Middle Name in Marathi can not be blank"),
-  
-  lastName: z.string()
-    .min(1, "Last Name can not be blank")
-    .refine((val) => val && val.trim() !== "", "Last Name can not be blank"),
-  
-  lastNameM: z.string()
-    .min(1, "Last Name in Marathi can not be blank")
-    .refine((val) => val && val.trim() !== "", "Last Name in Marathi can not be blank"),
-  
-  mobileNo: z.union([z.string(), z.number()])
-    .optional()
-    .transform((val) => {
-      if (val === undefined || val === null || val === "") return "";
-      return String(val);
-    })
-    .refine((val) => {
-      if (!val || val === "" || val === "0") return true;
-      return /^\d{10}$/.test(val);
-    }, "Invalid Mobile No. Mobile number must be 10 digits"),
-    
-  email: z.string()
-    .optional()
-    .transform((val) => {
-      if (!val || val.trim() === "") return "";
-      return val.trim().toLowerCase();
-    })
-    .refine((val) => {
-      if (!val || val === "") return true;
-      return emailRegex.test(val);
-    }, "Invalid Email Address"),
-  
-  address: z.string()
-    .min(1, "Address can not be blank")
-    .refine((val) => val && val.trim() !== "", "Address can not be blank"),
-  
-  addressM: z.string()
-    .min(1, "Address in Marathi can not be blank")
-    .refine((val) => val && val.trim() !== "", "Address in Marathi can not be blank"),
-  
-  purpose: z.string()
-    .min(1, "Purpose can not be blank")
-    .refine((val) => val && val.trim() !== "", "Purpose can not be blank"),
-  
-  purposeM: z.string()
-    .min(1, "Purpose in Marathi can not be blank")
-    .refine((val) => val && val.trim() !== "", "Purpose in Marathi can not be blank"),
-  
-  zoneId: z.union([z.string(), z.number()])
-    .transform((val) => String(val))
-    .refine((val) => {
-      if (!val || val === "" || val === "0" || val === "-1") return false;
-      return true;
-    }, "Please select a Zone"),
-});
-
-
-
-export const waterApplicationValidationSchema = z
-  .object({
-    // zoneId: commonValidationSchema.selectOption,
-    zoneId:         commonValidationSchema.selectOption("Zone"),
-
-    applicantFirstName: z
+  mobile: validationRules.mobile(),
+  pincode: stringPreprocess(
+    z
       .string()
-      .trim()
-      .min(1, "Applicant First Name is required")
-      .max(100, "Applicant First Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Applicant First Name can contain only letters"),
-
-    applicantMiddleName: z
-      .string()
-      .trim()
-      .min(1, "Applicant Middle Name is required")
-      .max(100, "Applicant Middle Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Applicant Middle Name can contain only letters"),
-
-    applicantLastName: z
-      .string()
-      .trim()
-      .min(1, "Applicant Last Name is required")
-      .max(100, "Applicant Last Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Applicant Last Name can contain only letters"),
-
-    applicantFirstNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Applicant First Name in Marathi is required")
-      .max(100, "Applicant First Name in Marathi cannot exceed 100 characters"),
-
-    applicantMiddleNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Applicant Middle Name in Marathi is required")
-      .max(100, "Applicant Middle Name in Marathi cannot exceed 100 characters"),
-
-    applicantLastNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Applicant Last Name in Marathi is required")
-      .max(100, "Applicant Last Name in Marathi cannot exceed 100 characters"),
-
-    mobileNumber: z
-      .string()
-      .trim()
-      .min(1, "Mobile Number is required")
-      .length(10, "Mobile Number must be exactly 10 digits")
-      .regex(/^[6-9]\d{9}$/, "Please enter a valid 10 digit mobile number"),
-
-    email: z
-      .string()
-      .trim()
-      .min(1, "Email ID is required")
-      .max(254, "Email ID cannot exceed 254 characters")
-      .regex(emailRegex, "Please enter a valid Email Address"),
-
-    aadharCardNo: z
-      .string()
-      .trim()
-      .min(1, "Aadhar Card Number is required")
-      .length(12, "Aadhar Card Number must be exactly 12 digits")
-      .regex(/^\d{12}$/, "Aadhar Card Number must contain only 12 digits"),
-
-    propertyNumber: z
-      .string()
-      .trim()
-      .min(1, "Property Number is required")
-      .max(50, "Property Number cannot exceed 50 characters"),
-
-    residentialNumber: z
-      .string()
-      .trim()
-      .min(1, "Residential Number is required")
-      .max(50, "Residential Number cannot exceed 50 characters"),
-
-    address: z
-      .string()
-      .trim()
-      .min(1, "Address is required")
-      .max(500, "Address cannot exceed 500 characters"),
-
-    addressMarathi: z
-      .string()
-      .trim()
-      .min(1, "Address in Marathi is required")
-      .max(500, "Address in Marathi cannot exceed 500 characters"),
-
-    consumerFirstName: z
-      .string()
-      .trim()
-      .min(1, "Consumer First Name is required")
-      .max(100, "Consumer First Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Consumer First Name can contain only letters"),
-
-    consumerMiddleName: z
-      .string()
-      .trim()
-      .min(1, "Consumer Middle Name is required")
-      .max(100, "Consumer Middle Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Consumer Middle Name can contain only letters"),
-
-    consumerLastName: z
-      .string()
-      .trim()
-      .min(1, "Consumer Last Name is required")
-      .max(100, "Consumer Last Name cannot exceed 100 characters")
-      .regex(/^[A-Za-z ]+$/, "Consumer Last Name can contain only letters"),
-
-    consumerFirstNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Consumer First Name in Marathi is required")
-      .max(100, "Consumer First Name in Marathi cannot exceed 100 characters"),
-
-    consumerMiddleNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Consumer Middle Name in Marathi is required")
-      .max(100, "Consumer Middle Name in Marathi cannot exceed 100 characters"),
-
-    consumerLastNameMarathi: z
-      .string()
-      .trim()
-      .min(1, "Consumer Last Name in Marathi is required")
-      .max(100, "Consumer Last Name in Marathi cannot exceed 100 characters"),
-
-    consumerMobileNumber: z
-      .string()
-      .trim()
-      .min(1, "Consumer Mobile Number is required")
-      .length(10, "Consumer Mobile Number must be exactly 10 digits")
-      .regex(
-        /^[6-9]\d{9}$/,
-        "Please enter a valid 10 digit Consumer Mobile Number",
-      ),
-
-    consumerEmail: z
-      .string()
-      .trim()
-      .min(1, "Consumer Email ID is required")
-      .max(254, "Consumer Email ID cannot exceed 254 characters")
-      .regex(emailRegex, "Please enter a valid Consumer Email Address"),
-
-    consumerAadharCardNo: z
-      .string()
-      .trim()
-      .min(1, "Consumer Aadhar Card Number is required")
-      .length(12, "Consumer Aadhar Card Number must be exactly 12 digits")
-      .regex(
-        /^\d{12}$/,
-        "Consumer Aadhar Card Number must contain only 12 digits",
-      ),
-
-    consumerPropertyNumber: z
-      .string()
-      .trim()
-      .min(1, "Consumer Property Number is required")
-      .max(50, "Consumer Property Number cannot exceed 50 characters"),
-
-    consumerResidentialNumber: z
-      .string()
-      .trim()
-      .min(1, "Consumer Residential Number is required")
-      .max(50, "Consumer Residential Number cannot exceed 50 characters"),
-
-    includeCoOwner: z
-      .string()
-      .min(1, "Please select whether Co-Owner details are required")
-      .refine(
-        (value) => ["Yes", "No"].includes(value),
-        "Please select Yes or No",
-      ),
-
-    coOwnerFirstName: z.string().trim().max(
-      100,
-      "Co-Owner First Name cannot exceed 100 characters",
-    ),
-
-    coOwnerMiddleName: z.string().trim().max(
-      100,
-      "Co-Owner Middle Name cannot exceed 100 characters",
-    ),
-
-    coOwnerLastName: z.string().trim().max(
-      100,
-      "Co-Owner Last Name cannot exceed 100 characters",
-    ),
-
-    coOwnerFirstNameMarathi: z.string().trim().max(
-      100,
-      "Co-Owner First Name in Marathi cannot exceed 100 characters",
-    ),
-
-    coOwnerMiddleNameMarathi: z.string().trim().max(
-      100,
-      "Co-Owner Middle Name in Marathi cannot exceed 100 characters",
-    ),
-
-    coOwnerLastNameMarathi: z.string().trim().max(
-      100,
-      "Co-Owner Last Name in Marathi cannot exceed 100 characters",
-    ),
-
-    coOwnerAddress: z.string().trim().max(
-      500,
-      "Co-Owner Address cannot exceed 500 characters",
-    ),
-
-    coOwnerAddressMarathi: z.string().trim().max(
-      500,
-      "Co-Owner Address in Marathi cannot exceed 500 characters",
-    ),
-
-    // connectionType: commonValidationSchema.selectOption,
-
-    // connectionSize: commonValidationSchema.selectOption,
-
-    // usageType: commonValidationSchema.selectOption,
-
-    // usageSubType: commonValidationSchema.selectOption,
-    connectionType: commonValidationSchema.selectOption("Connection Type"),
-    connectionSize: commonValidationSchema.selectOption("Connection Size"),
-    usageType:      commonValidationSchema.selectOption("Usage Type"),
-    usageSubType:   commonValidationSchema.selectOption("Usage Sub Type"),
-
-    noOfPerson: z
-      .union([z.string(), z.number()])
-      .transform((value) => String(value).trim())
-      .refine((value) => /^\d+$/.test(value), "Number of Person must be a number")
-      .refine(
-        (value) => Number(value) > 0,
-        "Number of Person must be greater than 0",
-      )
-      .refine(
-        (value) => Number(value) <= 99999,
-        "Number of Person cannot exceed 99999",
-      ),
-
-    noOfFamily: z
-      .union([z.string(), z.number()])
-      .transform((value) => String(value).trim())
-      .refine((value) => /^\d+$/.test(value), "Number of Family must be a number")
-      .refine(
-        (value) => Number(value) > 0,
-        "Number of Family must be greater than 0",
-      )
-      .refine(
-        (value) => Number(value) <= 99999,
-        "Number of Family cannot exceed 99999",
-      ),
-
-    noOfConnection: z
-      .union([z.string(), z.number()])
-      .transform((value) => String(value).trim())
-      .refine(
-        (value) => /^\d+$/.test(value),
-        "Number of Connection must be a number",
-      )
-      .refine(
-        (value) => Number(value) > 0,
-        "Number of Connection must be greater than 0",
-      )
-      .refine(
-        (value) => Number(value) <= 99999,
-        "Number of Connection cannot exceed 99999",
-      ),
-
-    // connectionStatus: commonValidationSchema.selectOption,
-
-    // businessCertificate: commonValidationSchema.selectOption,
-    connectionStatus:    commonValidationSchema.selectOption("Connection Status"),
-    businessCertificate: commonValidationSchema.selectOption("Business Certificate"),
-
-    billingType: z
-      .string()
-      .trim()
-      .min(1, "Billing Type is required"),
-
-    isGovtProperty: z
-      .string()
-      .min(1, "Please select Government Property status")
-      .refine(
-        (value) => ["Yes", "No"].includes(value),
-        "Please select Yes or No",
-      ),
-
-    remark: z
-      .string()
-      .trim()
-      .min(1, "Remark is required")
-      .max(500, "Remark cannot exceed 500 characters"),
-
-    reason: z
-      .string()
-      .trim()
-      .min(1, "Reason is required")
-      .max(500, "Reason cannot exceed 500 characters"),
-  })
-  .superRefine((values, ctx) => {
-    if (values.includeCoOwner === "Yes") {
-      if (!values.coOwnerFirstName?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerFirstName"],
-          message: "Co-Owner First Name is required",
-        });
-      }
-
-      if (!values.coOwnerMiddleName?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerMiddleName"],
-          message: "Co-Owner Middle Name is required",
-        });
-      }
-
-      if (!values.coOwnerLastName?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerLastName"],
-          message: "Co-Owner Last Name is required",
-        });
-      }
-
-      if (!values.coOwnerFirstNameMarathi?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerFirstNameMarathi"],
-          message: "Co-Owner First Name in Marathi is required",
-        });
-      }
-
-      if (!values.coOwnerMiddleNameMarathi?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerMiddleNameMarathi"],
-          message: "Co-Owner Middle Name in Marathi is required",
-        });
-      }
-
-      if (!values.coOwnerLastNameMarathi?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerLastNameMarathi"],
-          message: "Co-Owner Last Name in Marathi is required",
-        });
-      }
-
-      if (!values.coOwnerAddress?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerAddress"],
-          message: "Co-Owner Address is required",
-        });
-      }
-
-      if (!values.coOwnerAddressMarathi?.trim()) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["coOwnerAddressMarathi"],
-          message: "Co-Owner Address in Marathi is required",
-        });
-      }
-    }
-  });
-
-// export const toursAndTravelsValidationSchema = z.object({
-//   firstName: z.string()
-//     .min(1, "First Name is required")
-//     .refine((val) => val && val.trim() !== "", "First Name is required"),
-  
-//   middleName: z.string()
-//     .optional()
-//     .default(""),
-  
-//   lastName: z.string()
-//     .min(1, "Last Name is required")
-//     .refine((val) => val && val.trim() !== "", "Last Name is required"),
-  
-//   mobileNo: z.string()
-//     .min(1, "Mobile Number is required")
-//     .regex(mobileRegex, "Mobile Number must be 10 digits")
-//     .refine((val) => val && val.trim() !== "", "Mobile Number is required"),
-  
-//   emailId: emailValidationAlt,
-  
-//   aadharNo: z.string()
-//     .optional()
-//     .default("")
-//     .refine((val) => {
-//       if (!val || val.trim() === "") return true;
-//       return aadharRegex.test(val);
-//     }, "Aadhar Number must be 12 digits"),
-  
-//   residentialAddress: z.string()
-//     .min(1, "Residential Address is required")
-//     .refine((val) => val && val.trim() !== "", "Residential Address is required"),
-  
-//   propertyNo: z.string()
-//     .min(1, "Property Number is required")
-//     .refine((val) => val && val.trim() !== "", "Property Number is required"),
-  
-//   businessAddress: z.string()
-//     .min(1, "Business Address is required")
-//     .refine((val) => val && val.trim() !== "", "Business Address is required"),
-  
-//   businessType: z.string()
-//     .min(1, "Business Type is required")
-//     .refine((val) => {
-//       if (!val || val.trim() === "") return false;
-//       const num = Number(val);
-//       return !isNaN(num) && num > 0;
-//     }, "Please select a valid Business Type"),
-  
-//   businessDescription: z.string()
-//     .min(1, "Business Description is required")
-//     .refine((val) => val && val.trim() !== "", "Business Description is required"),
-  
-//   applicationDocument: z.any()
-//     .nullable()
-//     .refine((val) => val !== null && val !== undefined, "Document is required"),
-// });
-
-export const toursAndTravelsValidationSchema = z
-  .object({
-    firstName: z.string().min(1, "First Name is required")
-      .refine((v) => v?.trim() !== "", "First Name is required"),
-    // middleName: z.string().optional().default(""),
-    middleName: z.string().min(1, "Middle Name is required")
-      .refine((v) => v?.trim() !== "", "Middle Name is required"),
-    lastName: z.string().min(1, "Last Name is required")
-      .refine((v) => v?.trim() !== "", "Last Name is required"),
-    mobileNo: z.string().min(1, "Mobile Number is required")
-      .regex(mobileRegex, "Mobile Number must be 10 digits"),
-    emailId: emailValidationAlt,
-    // aadharNo: z.string().optional().default("")
-    //   .refine((v) => {
-    //     if (!v?.trim()) return true;
-    //     return aadharRegex.test(v);
-    //   }, "Aadhar Number must be 12 digits"),
-    aadharNo: z.string().min(1, "Aadhar Number is required")
-      .refine((v) => v?.trim() !== "", "Aadhar Number is required")
-      .refine((v) => aadharRegex.test(v), "Aadhar Number must be 12 digits"),
-    residentialAddress: z.string().min(1, "Residential Address is required")
-      .refine((v) => v?.trim() !== "", "Residential Address is required"),
-    panCard: z.string().optional().default(""),
-    organizationName: z.string().optional().default(""),
-    organizationAddress: z.string().optional().default(""),
-    businessType: z.string().min(1, "Business Type is required")
-      .refine((v) => v?.trim() !== "", "Business Type is required"),
-    businessDescription: z.string().min(1, "Business Description is required")
-      .refine((v) => v?.trim() !== "", "Business Description is required"),
-    zoneId: z
-    .string()
-    .min(1, "Please select a Zone")
-    .refine(
-      (val) =>
-        val !== undefined &&
-        val !== null &&
-        val !== "" &&
-        val !== "0" &&
-        val !== "-1",
-      { message: "Please select a Zone" }
+      .refine((v) => v.trim().length > 0, "Pincode is required")
+      .refine((v) => REGEX.pincode.test(v.trim()), "Invalid Pincode")
   ),
-  })
-  .passthrough();
+  name: validationRules.requiredText("Name is required"),
+  address: validationRules.requiredText("Address is required"),
+  selectOption: validationRules.selectOption,
+};
 
-export const validateDynamicFields = (values, visibleFieldIds) => {
-  const errors = {};
+/* ============================================================================
+ * FORMIK + ZOD ADAPTER & GLOBAL ERROR HELPERS
+ * ============================================================================ */
 
-  const FIELD_LABELS = {
-    11: { key: "permitFromDate", label: "परवानगी या दिनांकापासून" },
-    12: { key: "permitToDate", label: "परवानगी या दिनांकापर्यंत" },
-    13: { key: "propertyNo", label: "मालमत्ता क्रमांक" },
-    14: { key: "businessAddress", label: "व्यवसायाचा पत्ता" },
-    15: { key: "waterConnectionNo", label: "नळ जोडणी क्र." },
-    16: { key: "businessLicenseNo", label: "व्यवसाय परवाना क्रमांक" },
-    17: { key: "licenseType", label: "परवाना प्रकार" },
-    18: { key: "buildingPermissionProposalNo", label: "बांधकाम परवानगी प्रस्ताव क्रमांक" },
-    19: { key: "occupancyCertificateNo", label: "भोगावटा प्रमाणपत्र क्रमांक" },
-    20: { key: "roadType", label: "रस्त्याचे प्रकार" },
-    21: { key: "roadLength", label: "रस्त्याची लांबी" },
-    22: { key: "roadWidth", label: "रस्त्याची रुंदी" },
-    23: { key: "roadLengthWidth", label: "रस्त्याची लांबीरुंदी" },
-    24: { key: "excavationArea", label: "खोदण्याचे आकार" },
-    25: { key: "excavationStartPoint", label: "खोदाईचे प्रारंभिक बिंदू" },
-    26: { key: "excavationEndPoint", label: "खोदाईचे शेवटी बिंदू" },
-    27: { key: "latitude", label: "अक्षांश" },
-    28: { key: "longitude", label: "रेखांश" },
-    29: { key: "hospitalName", label: "रुग्णालयाचे नाव" },
-    30: { key: "healthAgencyNo", label: "आरोग्य एनओसी क्रमांक" },
-    31: { key: "fixedArea", label: "मंडपसाठी विनंती केलेले क्षेत्र" },
-    32: { key: "newHoarding", label: "नवीन होर्डिंग" },
-    33: { key: "hoardingNumber", label: "होर्डिंगची संख्या" },
-    34: { key: "advertisingArea", label: "जाहिरातीसाठी विनंती केलेले क्षेत्र" },
-    35: { key: "numberOfLights", label: "दिवसांची संख्या" },
-    36: { key: "hoardingType", label: "होर्डिंगचे प्रकार" },
-    37: { key: "hoardingSubType", label: "होर्डिंगचे उप प्रकार" },
-  };
+const setNestedError = (target, path, message) => {
+  if (!path || path.length === 0) {
+    if (!target._form) target._form = message;
+    return;
+  }
 
-  visibleFieldIds.forEach((id) => {
-    const meta = FIELD_LABELS[id];
-    if (!meta) return;
-    const v = values[meta.key];
-    if (v === undefined || v === null || String(v).trim() === "") {
-      errors[meta.key] = `${meta.label} is required`;
+  let cursor = target;
+  for (let i = 0; i < path.length - 1; i++) {
+    const key = path[i];
+    if (!cursor[key] || typeof cursor[key] !== "object") {
+      cursor[key] = typeof path[i + 1] === "number" ? [] : {};
     }
-  });
+    cursor = cursor[key];
+  }
 
+  const leafKey = path[path.length - 1];
+  if (!cursor[leafKey]) {
+    cursor[leafKey] = message;
+  }
+};
+
+/**
+ * Converts a Zod schema (or factory function `(values) => zodSchema`) into a
+ * Formik `validate` function.
+ */
+export const zodToFormikValidate = (schemaOrFactory) => (values) => {
+  const schema =
+    typeof schemaOrFactory === "function"
+      ? schemaOrFactory(values)
+      : schemaOrFactory;
+
+  const result = schema.safeParse(values);
+  if (result.success) return {};
+
+  const errors = {};
+  for (const issue of result.error.issues) {
+    setNestedError(errors, issue.path, issue.message);
+  }
   return errors;
 };
 
-export const nocForMandapStallValidationSchema = z
+/**
+ * Validates values synchronously against a Zod schema and returns
+ * `{ isValid, errors, firstField, firstMessage }`.
+ */
+export const validateSchema = (schema, values) => {
+  const errors = zodToFormikValidate(schema)(values);
+  const firstEntry = getFirstErrorEntry(errors);
+  return {
+    isValid: !firstEntry,
+    errors,
+    firstField: firstEntry ? firstEntry[0] : null,
+    firstMessage: firstEntry ? firstEntry[1] : null,
+  };
+};
+
+export const getFirstErrorEntry = (errors, prefix = "") => {
+  if (!errors || typeof errors !== "object") return null;
+
+  for (const [key, val] of Object.entries(errors)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+    if (typeof val === "string" && val.trim()) {
+      return [fullKey, val];
+    }
+    if (val && typeof val === "object") {
+      const nested = getFirstErrorEntry(val, fullKey);
+      if (nested) return nested;
+    }
+  }
+  return null;
+};
+
+export const scrollToField = (fieldName) => {
+  if (typeof document === "undefined" || !fieldName) return;
+
+  const safeName =
+    typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(fieldName)
+      : fieldName;
+
+  const target =
+    document.querySelector(`[data-field="${safeName}"]`) ||
+    document.querySelector(`[name="${safeName}"]`) ||
+    document.getElementById(fieldName);
+
+  if (!target) return;
+
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+
+  const focusable = target.matches("input, select, textarea, button")
+    ? target
+    : target.querySelector("input, select, textarea, button");
+
+  if (focusable && typeof focusable.focus === "function" && !focusable.disabled) {
+    setTimeout(() => {
+      try {
+        focusable.focus({ preventScroll: true });
+      } catch {
+        focusable.focus();
+      }
+    }, 180);
+  }
+};
+
+export const showValidationErrorAlert = async (message, fieldName) => {
+  scrollToField(fieldName);
+  await Swal.fire({
+    icon: "warning",
+    title: "Validation Error",
+    text: message,
+    confirmButtonColor: "#0E6E8C",
+    confirmButtonText: "OK",
+  });
+};
+
+const addDateRangeIssue = (fromVal, toVal, ctx, path, message) => {
+  const from = toCleanString(fromVal);
+  const to = toCleanString(toVal);
+  if (from && to && to < from) {
+    ctx.addIssue({ code: "custom", path: [path], message });
+  }
+};
+
+/* ============================================================================
+ * 1. LOGIN & AUTHENTICATION SCHEMAS (5 FORMS)
+ * ============================================================================ */
+
+export const userIdLoginValidationSchema = (captchaValue) =>
+  z.object({
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter mobile number",
+      invalidMessage: "Please enter valid 10 digit mobile number",
+    }),
+    in_password: validationRules.requiredText("Please enter password"),
+    captcha: stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          ctx.addIssue({ code: "custom", message: "Please enter CAPTCHA" });
+          return;
+        }
+        if (captchaValue && trimmed !== captchaValue) {
+          ctx.addIssue({ code: "custom", message: "Invalid CAPTCHA" });
+        }
+      })
+    ),
+  });
+
+export const otpLoginMobileValidationSchema = z.object({
+  mobile: validationRules.mobile({
+    requiredMessage: "Please enter mobile number",
+    invalidMessage: "Please enter a valid 10 digit mobile number",
+  }),
+});
+
+export const otpLoginVerifyValidationSchema = z.object({
+  mobile: validationRules.mobile({
+    requiredMessage: "Please enter mobile number",
+    invalidMessage: "Please enter a valid 10 digit mobile number",
+  }),
+  otp: validationRules.otp({
+    min: 4,
+    max: 4,
+    requiredMessage: "Please enter complete OTP",
+    invalidMessage: "Please enter complete OTP",
+  }),
+});
+
+export const registrationValidationSchema = z
   .object({
-    /* =====================================================
-       APPLICANT DETAILS
-    ===================================================== */
-
-    // ulbId: commonValidationSchema.selectOption,
-    ulbId:        commonValidationSchema.selectOption("ULB"),
-
-    serviceName: z
-      .string()
-      .trim()
-      .min(1, "Service Name is required"),
-
-    applicantFirstName: z
-      .string()
-      .trim()
-      .min(1, "Applicant First Name is required")
-      .max(100, "Applicant First Name cannot exceed 100 characters"),
-
-    applicantMiddleName: z
-      .string()
-      .trim()
-      .min(1, "Applicant Middle Name is required")
-      .max(100, "Applicant Middle Name cannot exceed 100 characters"),
-
-    applicantLastName: z
-      .string()
-      .trim()
-      .min(1, "Applicant Last Name is required")
-      .max(100, "Applicant Last Name cannot exceed 100 characters"),
-
-    mobileNumber: commonValidationSchema.mobile,
-
-    // GLOBAL ZOD EMAIL VALIDATION
-    email: emailValidationWithMaxLength,
-
-    aadharCardNo: z
-      .string()
-      .trim()
-      .min(1, "Aadhar Card Number is required")
-      .regex(
-        aadharRegex,
-        "Aadhar Card Number must be 12 digits",
-      ),
-
-    applicantAddress: z
-      .string()
-      .trim()
-      .min(1, "Applicant Residential Address is required")
-      .max(
-        500,
-        "Applicant Residential Address cannot exceed 500 characters",
-      ),
-
-    panCardNo: z
-      .string()
-      .trim()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-
-          return /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(
-            value.toUpperCase(),
-          );
-        },
-        "Invalid PAN Card Number",
-      ),
-
-    organizationName: z
-      .string()
-      .trim()
-      .optional()
-      .default("")
-      .refine(
-        (value) => value.length <= 200,
-        "Organization Name cannot exceed 200 characters",
-      ),
-
-    organizationAddress: z
-      .string()
-      .trim()
-      .optional()
-      .default("")
-      .refine(
-        (value) => value.length <= 500,
-        "Organization Address cannot exceed 500 characters",
-      ),
-
-    /* =====================================================
-       NOC DETAILS
-    ===================================================== */
-
-    // businessType: commonValidationSchema.selectOption,
-    businessType: commonValidationSchema.selectOption("Business Type"),
-
-    businessDescription: z
-      .string()
-      .trim()
-      .min(1, "Business Description is required")
-      .max(
-        500,
-        "Business Description cannot exceed 500 characters",
-      ),
-
-    permissionFromDate: z
-      .union([
-        z.date(),
-        z.null(),
-        z.undefined(),
-      ])
-      .refine(
-        (value) => value instanceof Date && !isNaN(value.getTime()),
-        "Permission From Date is required",
-      ),
-
-    permissionToDate: z
-      .union([
-        z.date(),
-        z.null(),
-        z.undefined(),
-      ])
-      .refine(
-        (value) => value instanceof Date && !isNaN(value.getTime()),
-        "Permission To Date is required",
-      ),
-
-    propertyNumber: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    businessAddress: z
-      .string()
-      .trim()
-      .min(1, "Business Address is required")
-      .max(
-        500,
-        "Business Address cannot exceed 500 characters",
-      ),
-
-    waterConnectionNo: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    businessLicenseNo: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    licenseType: z
-      .string()
-      .optional()
-      .default(""),
-
-    constructionPermissionProposalNo: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    occupancyCertificateNo: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    roadType: z
-      .string()
-      .optional()
-      .default(""),
-
-    roadLength: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return Number(value) > 0;
-        },
-        "Road Length must be greater than 0",
-      ),
-
-    roadWidth: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return Number(value) > 0;
-        },
-        "Road Width must be greater than 0",
-      ),
-
-    roadArea: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return Number(value) > 0;
-        },
-        "Road Area must be greater than 0",
-      ),
-
-    excavationSize: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return Number(value) > 0;
-        },
-        "Excavation Size must be greater than 0",
-      ),
-
-    excavationStartPoint: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    excavationEndPoint: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    latitude: z
-      .string()
-      .trim()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-
-          const number = Number(value);
-
-          return (
-            !isNaN(number) &&
-            number >= -90 &&
-            number <= 90
-          );
-        },
-        "Invalid Latitude",
-      ),
-
-    longitude: z
-      .string()
-      .trim()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-
-          const number = Number(value);
-
-          return (
-            !isNaN(number) &&
-            number >= -180 &&
-            number <= 180
-          );
-        },
-        "Invalid Longitude",
-      ),
-
-    hospitalName: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    healthNocNo: z
-      .string()
-      .trim()
-      .optional()
-      .default(""),
-
-    mandapRequestedArea: z
-      .string()
-      .trim()
-      .min(1, "Area requested for Mandap is required")
-      .refine(
-        (value) => Number(value) > 0,
-        "Mandap Requested Area must be greater than 0",
-      ),
-
-    newHoarding: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return ["Yes", "No"].includes(value);
-        },
-        "Please select a valid Hoarding option",
-      ),
-
-    hoardingCount: z
-      .string()
-      .optional()
-      .default("")
-      .refine(
-        (value) => {
-          if (!value) return true;
-          return /^\d+$/.test(value) && Number(value) > 0;
-        },
-        "Hoarding Count must be greater than 0",
-      ),
-
-    advertisementRequestedArea: z
-      .string()
-      .trim()
-      .min(
-        1,
-        "Advertisement Requested Area is required",
-      )
-      .refine(
-        (value) => Number(value) > 0,
-        "Advertisement Requested Area must be greater than 0",
-      ),
-
-    numberOfDays: z
-      .string()
-      .trim()
-      .min(1, "Number of Days is required")
-      .refine(
-        (value) => /^\d+$/.test(value) && Number(value) > 0,
-        "Number of Days must be greater than 0",
-      ),
-
-    hoardingType: z
-      .string()
-      .optional()
-      .default(""),
-
-    hoardingSubType: z
-      .string()
-      .optional()
-      .default(""),
-
-    /* =====================================================
-       CAPTCHA
-    ===================================================== */
-
-    captcha: z
-      .string()
-      .trim()
-      .min(1, "Please enter captcha"),
-  })
-  .superRefine((values, ctx) => {
-    /* =====================================================
-       FROM DATE / TO DATE VALIDATION
-    ===================================================== */
-
-    if (
-      values.permissionFromDate instanceof Date &&
-      values.permissionToDate instanceof Date
-    ) {
-      const fromDate = new Date(
-        values.permissionFromDate,
-      );
-
-      const toDate = new Date(
-        values.permissionToDate,
-      );
-
-      fromDate.setHours(0, 0, 0, 0);
-      toDate.setHours(0, 0, 0, 0);
-
-      if (toDate < fromDate) {
+    name: validationRules.requiredText("Please enter name"),
+    email: validationRules.email({
+      required: true,
+      requiredMessage: "Please enter email",
+      invalidMessage: "Please enter valid email",
+    }),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter mobile number",
+      invalidMessage: "Please enter valid 10 digit mobile number",
+    }),
+    dob: z.any().superRefine((val, ctx) => {
+      if (!val) {
+        ctx.addIssue({ code: "custom", message: "Please select date of birth" });
+        return;
+      }
+      const date = val instanceof Date ? val : new Date(val);
+      if (isNaN(date.getTime())) {
+        ctx.addIssue({ code: "custom", message: "Please select valid date of birth" });
+        return;
+      }
+      if (date > new Date()) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["permissionToDate"],
-          message:
-            "Permission To Date cannot be earlier than Permission From Date",
+          code: "custom",
+          message: "Date of birth cannot be greater than today's date",
         });
       }
-    }
-
-    /* =====================================================
-       HOARDING COUNT
-       ===================================================== */
-
+    }),
+    password: validationRules.requiredText("Please enter password"),
+    confirmPassword: validationRules.requiredText("Please enter confirm password"),
+  })
+  .superRefine((values, ctx) => {
     if (
-      values.newHoarding === "Yes" &&
-      !values.hoardingCount?.trim()
+      toCleanString(values.password) &&
+      toCleanString(values.confirmPassword) &&
+      values.password !== values.confirmPassword
     ) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["hoardingCount"],
-        message:
-          "Hoarding Count is required when New Hoarding is Yes",
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Password and confirm password do not match",
+      });
+    }
+  });
+
+export const forgotPasswordMobileValidationSchema = z.object({
+  mobile: validationRules.mobile({
+    requiredMessage: "Please enter mobile number",
+    invalidMessage: "Please enter a valid 10 digit mobile number",
+  }),
+});
+
+export const forgotPasswordOtpValidationSchema = z.object({
+  otp: validationRules.otp({
+    min: 4,
+    max: 4,
+    requiredMessage: "Please enter complete OTP",
+    invalidMessage: "Please enter complete OTP",
+  }),
+});
+
+export const forgotPasswordResetValidationSchema = z
+  .object({
+    password: validationRules.requiredText("Please enter password"),
+    confirmPassword: validationRules.requiredText("Please enter confirm password"),
+  })
+  .superRefine((values, ctx) => {
+    if (
+      toCleanString(values.password) &&
+      toCleanString(values.confirmPassword) &&
+      values.password !== values.confirmPassword
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["confirmPassword"],
+        message: "Confirm password doesn't match",
+      });
+    }
+  });
+
+export const employeeLoginValidationSchema = (captchaValue) =>
+  z.object({
+    loginId: validationRules.requiredText("Please enter User ID"),
+    loginSecret: validationRules.requiredText("Please enter Password"),
+    securityCode: stringPreprocess(
+      z.string().superRefine((val, ctx) => {
+        const trimmed = val.trim();
+        if (!trimmed) {
+          ctx.addIssue({ code: "custom", message: "Please enter Captcha" });
+          return;
+        }
+        if (captchaValue && trimmed !== captchaValue) {
+          ctx.addIssue({ code: "custom", message: "Invalid Captcha" });
+        }
+      })
+    ),
+  });
+
+/* ============================================================================
+ * 2. NOC DEPARTMENT SCHEMAS (5 FORMS)
+ * ============================================================================ */
+
+export const mandapStallValidationSchema = z
+  .object({
+    identificationType: validationRules.requiredText("Please select Identification Type."),
+    applicantId: validationRules.requiredText("Please enter Aadhaar Number / MahaSarathi ID."),
+    gender: validationRules.requiredText("Please select Gender."),
+    applicantName: validationRules.requiredText("Please enter Applicant Full Name."),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    mandapAddress: validationRules.requiredText("Please enter Mandap / Stall Address."),
+    googleMapsLink: validationRules.requiredText("Please enter Google Maps Location Link."),
+    purpose: validationRules.requiredText("Please select Purpose."),
+    otherPurpose: validationRules.optionalText(),
+    length: validationRules.positiveNumber({
+      requiredMessage: "Please enter Length.",
+      invalidMessage: "Mandap / Stall dimensions must be greater than zero.",
+    }),
+    width: validationRules.positiveNumber({
+      requiredMessage: "Please enter Width.",
+      invalidMessage: "Mandap / Stall dimensions must be greater than zero.",
+    }),
+    height: validationRules.positiveNumber({
+      requiredMessage: "Please enter Height.",
+      invalidMessage: "Mandap / Stall dimensions must be greater than zero.",
+    }),
+    startDate: validationRules.requiredText("Please select Start Date."),
+    endDate: validationRules.requiredText("Please select End Date."),
+    onRoad: validationRules.requiredText("Please select whether Mandap / Stall is on Road."),
+    roadOccupiedPercentage: validationRules.optionalText(),
+    roadDigging: validationRules.requiredText("Please select whether Road Digging is Required."),
+    roadDiggingArea: validationRules.optionalText(),
+    flammableMaterials: validationRules.requiredText(
+      "Please select whether Flammable Materials / Explosives will be stored."
+    ),
+    fireNoc: validationRules.requiredText("Please select Fire NOC status."),
+    declarationAccepted: validationRules.acceptedCheckbox("Please accept the undertaking."),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (
+      values.identificationType === "AADHAAR" &&
+      toCleanString(values.applicantId) &&
+      !REGEX.aadhaar.test(toCleanString(values.applicantId))
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["applicantId"],
+        message: "Please enter valid 12 digit Aadhaar Number.",
       });
     }
 
-    /* =====================================================
-       HOARDING TYPE
-       ===================================================== */
+    if (values.purpose === "OTHER" && !toCleanString(values.otherPurpose)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["otherPurpose"],
+        message: "Please enter Other Purpose.",
+      });
+    }
 
-    if (values.newHoarding === "Yes") {
-      if (!values.hoardingType?.trim()) {
+    if (values.onRoad === "YES") {
+      const pct = toCleanString(values.roadOccupiedPercentage);
+      if (!pct) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["hoardingType"],
-          message:
-            "Please select Hoarding Type",
+          code: "custom",
+          path: ["roadOccupiedPercentage"],
+          message: "Please enter Road Width Occupied Percentage.",
+        });
+      } else if (Number(pct) <= 0 || Number(pct) > 100 || !Number.isFinite(Number(pct))) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["roadOccupiedPercentage"],
+          message: "Road occupation percentage must be between 1 and 100.",
         });
       }
+    }
 
-      if (!values.hoardingSubType?.trim()) {
+    if (values.roadDigging === "YES") {
+      const area = toCleanString(values.roadDiggingArea);
+      if (!area) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["hoardingSubType"],
-          message:
-            "Please select Hoarding Sub Type",
+          code: "custom",
+          path: ["roadDiggingArea"],
+          message: "Please enter Road Digging Area.",
+        });
+      } else if (Number(area) <= 0 || !Number.isFinite(Number(area))) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["roadDiggingArea"],
+          message: "Road Digging Area must be greater than zero.",
+        });
+      }
+    }
+
+    addDateRangeIssue(
+      values.startDate,
+      values.endDate,
+      ctx,
+      "endDate",
+      "End Date cannot be earlier than Start Date."
+    );
+  });
+
+export const movieShootingValidationSchema = z
+  .object({
+    aadhaarOrMahaSarathi: validationRules.aadhaarOrMahaSarathi({
+      requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
+    }),
+    gender: validationRules.requiredText("Please select Gender."),
+    applicantName: validationRules.requiredText("Please enter Producer / Applicant Name."),
+    mobileNumber: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    nocFromDate: validationRules.requiredText("Please select NOC From Date."),
+    nocToDate: validationRules.requiredText("Please select NOC To Date."),
+    shootingTimeFrom: validationRules.requiredText("Please select Shooting Time From."),
+    shootingTimeTo: validationRules.requiredText("Please select Shooting Time To."),
+    movieLanguage: validationRules.requiredText("Please enter Language of Movie."),
+    shootingLocation: validationRules.requiredText("Please enter Shooting Location."),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    addDateRangeIssue(
+      values.nocFromDate,
+      values.nocToDate,
+      ctx,
+      "nocToDate",
+      "NOC To Date cannot be before NOC From Date."
+    );
+  });
+
+export const roadCuttingValidationSchema = z
+  .object({
+    ulbName: validationRules.requiredText("Please enter ULB Name."),
+    aadhaarNumber: validationRules.aadhaar({
+      requiredMessage: "Please enter Applicant Aadhaar Number.",
+    }),
+    gender: validationRules.requiredText("Please select Applicant Gender."),
+    applicantName: validationRules.requiredText("Please enter Applicant Full Name."),
+    applicantMobile: validationRules.mobile({
+      requiredMessage: "Please enter Applicant Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Applicant Mobile Number.",
+    }),
+    companyName: validationRules.requiredText("Please enter Company / Organization Name."),
+    companyContact: validationRules.mobile({
+      requiredMessage: "Please enter Company / Organization Contact Number.",
+      invalidMessage: "Please enter valid 10 digit Company Contact Number.",
+    }),
+    companyEmail: validationRules.email({
+      required: true,
+      requiredMessage: "Please enter Company / Organization Email ID.",
+      invalidMessage: "Please enter a valid Company / Organization Email ID.",
+    }),
+    excavationNature: z
+      .array(z.string())
+      .min(1, "Please select at least one Nature of Excavation."),
+    otherExcavationNature: validationRules.optionalText(),
+    excavationSite: validationRules.requiredText("Please enter Excavation Site."),
+    originPoint: validationRules.requiredText("Please enter Exact Origin Point."),
+    destinationPoint: validationRules.requiredText("Please enter Exact Destination Point."),
+    excavationLength: validationRules.positiveNumber({
+      requiredMessage: "Please enter Excavation Length.",
+      invalidMessage: "Please enter a valid Excavation Length.",
+    }),
+    excavationWidth: validationRules.positiveNumber({
+      requiredMessage: "Please enter Excavation Width.",
+      invalidMessage: "Please enter a valid Excavation Width.",
+    }),
+    excavationDepth: validationRules.positiveNumber({
+      requiredMessage: "Please enter Excavation Depth.",
+      invalidMessage: "Please enter a valid Excavation Depth.",
+    }),
+    excavationMethod: validationRules.requiredText("Please select Excavation Method."),
+    supervisorName: validationRules.requiredText("Please enter Site Supervisor / Engineer Name."),
+    supervisorContact: validationRules.mobile({
+      requiredMessage: "Please enter Supervisor Contact Number.",
+      invalidMessage: "Please enter valid 10 digit Supervisor Contact Number.",
+    }),
+    paymentMode: validationRules.requiredText("Please select Payment Mode."),
+    reinstatementAgency: validationRules.requiredText("Please select Road Reinstatement Agency."),
+    workStartDate: validationRules.requiredText("Please select Work Start Date."),
+    workEndDate: validationRules.requiredText("Please select Work End Date."),
+    applicantAcceptance: validationRules.acceptedCheckbox(
+      "Please accept the Self-Declaration and Undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (
+      Array.isArray(values.excavationNature) &&
+      values.excavationNature.includes("Other Similar Works") &&
+      !toCleanString(values.otherExcavationNature)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["otherExcavationNature"],
+        message: "Please specify Other Excavation Work.",
+      });
+    }
+
+    addDateRangeIssue(
+      values.workStartDate,
+      values.workEndDate,
+      ctx,
+      "workEndDate",
+      "Work End Date must be after or equal to Work Start Date."
+    );
+  });
+
+export const storageLicenseValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID of Business Owner.",
+    }),
+    gender: validationRules.requiredText("Please select Gender."),
+    applicantName: validationRules.requiredText(
+      "Please enter Name of Applicant / Authorized Person."
+    ),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Mobile Number.",
+    }),
+    storageItemType: validationRules.requiredText("Please select Storage Item Type."),
+    storageItemOtherType: validationRules.optionalText(),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration / undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (
+      values.storageItemType === "Other" &&
+      !toCleanString(values.storageItemOtherType)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["storageItemOtherType"],
+        message: "Please specify the Other Storage Item Type.",
+      });
+    }
+  });
+
+export const treeFellingValidationSchema = z
+  .object({
+    applicantAadhaar: validationRules.aadhaar({
+      requiredMessage:
+        "Please enter Applicant / Authorized Person's Aadhaar No. / MahaSarathi ID.",
+    }),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    treeLocation: validationRules.requiredText("Please enter Location of trees to be cut."),
+    treeType: validationRules.requiredText("Please enter Type of trees to be cut."),
+    totalTrees: validationRules.integerMin(1, {
+      requiredMessage: "Please enter Total number of trees on the property.",
+      invalidMessage: "Please enter a valid Total number of trees.",
+    }),
+    treesToCut: validationRules.integerMin(1, {
+      requiredMessage: "Please enter Number of trees to be cut / pruned.",
+      invalidMessage: "Please enter a valid number of trees to be cut / pruned.",
+    }),
+    gpsPhotos: z
+      .array(z.any())
+      .min(1, "Please upload GPS-tagged photographs of trees."),
+    reasonForCutting: validationRules.requiredText("Please enter Reason for felling / pruning."),
+    termsAccepted: validationRules.acceptedCheckbox(
+      "Please read and accept the terms, declaration and undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    const treeCount = parseInt(values.treesToCut, 10);
+    if (!isNaN(treeCount) && treeCount >= 1) {
+      for (let i = 1; i <= Math.min(treeCount, 50); i++) {
+        if (!toCleanString(values[`treeName_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`treeName_${i}`],
+            message: `Please enter Name of Tree ${i} to be cut / pruned.`,
+          });
+        }
+      }
+    }
+  });
+
+/* ============================================================================
+ * 3. PROPERTY DEPARTMENT SCHEMAS (6 FORMS)
+ * ============================================================================ */
+
+export const newPropertyTaxAssessmentValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Owner Aadhaar Number.",
+    }),
+    gender: validationRules.requiredText("Please select Owner Gender."),
+    ownerName: validationRules.requiredText("Please enter Owner Full Name."),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Owner Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    assessmentType: validationRules.requiredText("Please select Assessment Type."),
+    propertyAddress: validationRules.requiredText("Please enter Property Address."),
+    latitude: validationRules.requiredText("Please enter Property Latitude."),
+    longitude: validationRules.requiredText("Please enter Property Longitude."),
+    propertyArea: validationRules.positiveNumber({
+      requiredMessage: "Please enter Property Area.",
+      invalidMessage: "Please enter a valid Property Area.",
+    }),
+    propertyUsage: validationRules.requiredText("Please enter Use of Property."),
+    ocOrderNumber: validationRules.optionalText(),
+    ocOrderDate: validationRules.optionalText(),
+    ccAvailable: validationRules.optionalText(),
+    ccNumber: validationRules.optionalText(),
+    declarationAccepted: validationRules.acceptedCheckbox("Please accept the declaration."),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (values.assessmentType === "OC_RECEIVED") {
+      if (!toCleanString(values.ocOrderNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ocOrderNumber"],
+          message: "Please enter OC Order Number.",
+        });
+      }
+      if (!toCleanString(values.ocOrderDate)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ocOrderDate"],
+          message: "Please select OC Order Date.",
+        });
+      }
+    }
+
+    if (values.assessmentType === "OC_NOT_RECEIVED") {
+      if (!toCleanString(values.ccAvailable)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ccAvailable"],
+          message: "Please select whether CC is available.",
+        });
+      } else if (values.ccAvailable === "YES" && !toCleanString(values.ccNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ccNumber"],
+          message: "Please enter CC Number.",
         });
       }
     }
   });
 
+export const propertyDemolitionValidationSchema = z
+  .object({
+    applicantAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Applicant Aadhaar Card Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    mobileNumber: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+      invalidMessage: "Please enter a valid 10-digit mobile number.",
+    }),
+    address: validationRules.requiredText("Please enter Address."),
+    propertyTaxNumber: validationRules.requiredText("Please enter Property Tax Number."),
+    licenceNumber: validationRules.requiredText("Please enter Licence Number."),
+    demolitionReason: validationRules.requiredText("Please enter Demolition Reason."),
+    demolitionStartDate: validationRules.requiredText("Please enter Demolition Start Date."),
+    demolitionEndDate: validationRules.requiredText("Please enter Demolition End Date."),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the self-declaration and undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    addDateRangeIssue(
+      values.demolitionStartDate,
+      values.demolitionEndDate,
+      ctx,
+      "demolitionEndDate",
+      "Demolition end date cannot be earlier than start date."
+    );
+  });
+
+export const propertyOwnershipTransferValidationSchema = (documentOptions = {}) =>
+  z
+    .object({
+      ownerId: validationRules.requiredText("Please enter Owner ID."),
+      ownerName: validationRules.requiredText("Please enter Owner Name."),
+      ownerNameMr: validationRules.requiredText("Please enter Owner Name in Marathi."),
+      gender: validationRules.requiredText("Please select Gender."),
+      mobileNumber: validationRules.mobile({
+        strict: true,
+        requiredMessage: "Please enter Mobile Number.",
+        invalidMessage: "Please enter a valid 10-digit mobile number.",
+      }),
+      email: validationRules.email({ required: false }),
+      propertyTaxNumber: validationRules.requiredText("Please enter Property Tax Number."),
+      transferType: validationRules.requiredText("Please select Transfer Type."),
+      registrationNumber: validationRules.requiredText(
+        "Please enter Registration / Certificate / Order Number."
+      ),
+      previousOwnerId: validationRules.requiredText("Please enter Previous Owner ID."),
+      previousOwnerMobile: validationRules.mobile({
+        strict: true,
+        requiredMessage: "Please enter Previous Owner Mobile Number.",
+        invalidMessage: "Please enter a valid 10-digit previous owner mobile number.",
+      }),
+      previousOwnerEmail: validationRules.email({ required: false }),
+      ownerOtp: validationRules.otp({
+        min: 6,
+        max: 6,
+        requiredMessage: "Please enter New Owner OTP.",
+        invalidMessage: "Please enter a valid 6-digit New Owner OTP.",
+      }),
+      previousOwnerOtp: validationRules.optionalText(),
+      declarationAccepted: validationRules.acceptedCheckbox(
+        "Please accept the Self-Declaration and Undertaking."
+      ),
+    })
+    .passthrough()
+    .superRefine((values, ctx) => {
+      if (
+        values.identificationType === "AADHAAR" &&
+        toCleanString(values.ownerId) &&
+        !REGEX.aadhaar.test(toCleanString(values.ownerId))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ownerId"],
+          message: "Please enter a valid 12-digit Aadhaar number.",
+        });
+      }
+
+      if (
+        ["SALE", "GIFT"].includes(values.transferType) &&
+        toCleanString(values.previousOwnerOtp) &&
+        !/^\d{6}$/.test(toCleanString(values.previousOwnerOtp))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["previousOwnerOtp"],
+          message: "Please enter a valid 6-digit Previous Owner OTP.",
+        });
+      }
+
+      const applicableDocuments = documentOptions[values.transferType] || [];
+      for (const document of applicableDocuments) {
+        if (document.required && !values[document.name]) {
+          ctx.addIssue({
+            code: "custom",
+            path: [document.name],
+            message: `Please upload ${document.en}.`,
+          });
+        }
+      }
+    });
+
+export const propertyTaxExemptionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Owner Aadhaar Number.",
+    }),
+    gender: validationRules.requiredText("Please select Applicant Gender."),
+    ownerName: validationRules.requiredText("Please enter Owner Full Name."),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Owner Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    propertyNumber: validationRules.requiredText("Please enter Property Number."),
+    waterConnectionNumber: validationRules.requiredText(
+      "Please enter Water Connection Number."
+    ),
+    propertyAddress: validationRules.requiredText("Please enter Property Address."),
+    propertyType: validationRules.requiredText(
+      "Please enter Property Type / Construction Type."
+    ),
+    propertyUsage: validationRules.requiredText("Please enter Property Usage Type."),
+    exemptionReason: validationRules.requiredText("Please select Reason for Exemption."),
+    otherReason: validationRules.optionalText(),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration and undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (values.exemptionReason === "OTHER" && !toCleanString(values.otherReason)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["otherReason"],
+        message: "Please specify Other Exemption Reason.",
+      });
+    }
+  });
+
+export const propertyTaxReassessmentValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Owner Aadhaar No. / MahaSarathi ID.",
+      invalidMessage: "Please enter valid 12 digit Owner Aadhaar Number.",
+    }),
+    gender: validationRules.requiredText("Please select Gender."),
+    ownerFullName: validationRules.requiredText("Please enter Owner Full Name."),
+    ownerMobile: validationRules.mobile({
+      requiredMessage: "Please enter Owner Mobile No.",
+      invalidMessage: "Please enter valid 10 digit Owner Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    propertyCategory: validationRules.requiredText("Please select Property category."),
+    reassessmentReasons: z
+      .array(z.string())
+      .min(1, "Please select at least one Reason for reassessment."),
+    propertyNumber: validationRules.requiredText("Please enter Property Number."),
+    propertyAddress: validationRules.requiredText("Please enter Full Address of Property."),
+    previousArea: validationRules.positiveNumber({
+      requiredMessage: "Please enter Previous area of property.",
+      invalidMessage: "Please enter a valid Previous area of property.",
+    }),
+    revisedArea: validationRules.positiveNumber({
+      requiredMessage: "Please enter Total area of revised property.",
+      invalidMessage: "Please enter a valid Total area of revised property.",
+    }),
+    previousUsage: validationRules.optionalText(),
+    newUsage: validationRules.optionalText(),
+    numberOfSubdivisions: validationRules.optionalText(),
+    selfDeclarationAccepted: validationRules.acceptedCheckbox(
+      "Please read and accept the self-declaration."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    const reasons = Array.isArray(values.reassessmentReasons)
+      ? values.reassessmentReasons
+      : [];
+
+    if (reasons.includes("changeInUse")) {
+      if (!toCleanString(values.previousUsage)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["previousUsage"],
+          message: "Please enter Previous usage of property.",
+        });
+      }
+      if (!toCleanString(values.newUsage)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["newUsage"],
+          message: "Please select New usage of property.",
+        });
+      }
+    }
+
+    if (reasons.includes("subdivision")) {
+      const subCount = parseInt(values.numberOfSubdivisions, 10);
+      if (isNaN(subCount) || subCount < 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["numberOfSubdivisions"],
+          message: "Please enter a valid Number of subdivisions.",
+        });
+        return;
+      }
+
+      for (let i = 1; i <= Math.min(subCount, 20); i++) {
+        if (!toCleanString(values[`subdivisionNo_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`subdivisionNo_${i}`],
+            message: `Please enter Subdivision No. ${i}.`,
+          });
+        }
+        if (!toCleanString(values[`subdivisionArea_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`subdivisionArea_${i}`],
+            message: `Please enter Area of subdivision ${i} (sq. m.).`,
+          });
+        }
+        if (!toCleanString(values[`subdivisionIgr_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`subdivisionIgr_${i}`],
+            message: `Please enter IGR Order / Deed / Court Order details for subdivision ${i}.`,
+          });
+        }
+      }
+    }
+  });
+
+export const unoccupiedPropertyTaxExemptionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Owner Aadhaar Number.",
+      invalidMessage: "Please enter valid 12 digit Owner Aadhaar Number.",
+    }),
+    ownerMobile: validationRules.mobile({
+      requiredMessage: "Please enter Owner Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Owner Mobile Number.",
+    }),
+    ownerEmail: validationRules.email({ required: false }),
+    selfDeclarationAccepted: validationRules.acceptedCheckbox(
+      "Please read and accept the self-declaration."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    addDateRangeIssue(
+      values.nonOccupancyFrom,
+      values.nonOccupancyTo,
+      ctx,
+      "nonOccupancyTo",
+      "Non-occupancy To Date cannot be earlier than From Date."
+    );
+  });
+
+/* ============================================================================
+ * 4. SEWERAGE DEPARTMENT SCHEMA (1 FORM)
+ * ============================================================================ */
+
+export const drainageConnectionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Owner Aadhaar Number.",
+    }),
+    ownerName: validationRules.requiredText("Please enter Owner Name."),
+    gender: validationRules.requiredText("Please select Gender."),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    propertyTaxNumber: validationRules.requiredText("Please enter Property Tax Number."),
+    buildingUsage: validationRules.requiredText("Please select Building Usage."),
+    drainageAddress: validationRules.requiredText(
+      "Please enter Drainage Connection Address."
+    ),
+    connectionDiameter: validationRules.requiredText("Please enter Connection Diameter."),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration and affidavit."
+    ),
+  })
+  .passthrough();
+
+/* ============================================================================
+ * 5. TRADE DEPARTMENT SCHEMAS (3 FORMS)
+ * ============================================================================ */
+
+export const tradeLicenseValidationSchema = z
+  .object({
+    applicationType: validationRules.requiredText("Please select Application Type."),
+    applicantAadhaar: validationRules.aadhaarOrMahaSarathi({
+      requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID of Applicant.",
+    }),
+    gender: validationRules.requiredText("Please select Gender of Applicant."),
+    applicantName: validationRules.requiredText("Please enter Applicant Name."),
+    age: validationRules.integerMin(18, {
+      requiredMessage: "Please enter Age of Applicant.",
+      invalidMessage: "Please enter valid Age (18 or above).",
+    }),
+    mobileNumber: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    address: validationRules.requiredText("Please enter Address."),
+    businessName: validationRules.requiredText("Please enter Name of Business."),
+    businessNature: validationRules.requiredText("Please enter Nature of Business Details."),
+    businessType: validationRules.requiredText("Please select Business Type."),
+    businessTypeOther: validationRules.optionalText(),
+    spaceType: validationRules.requiredText("Please select Space Type."),
+    spaceTypeOther: validationRules.optionalText(),
+    length: validationRules.positiveNumber({
+      requiredMessage: "Please enter Length of business premises.",
+      invalidMessage: "Please enter valid numeric Length.",
+    }),
+    width: validationRules.positiveNumber({
+      requiredMessage: "Please enter Width of business premises.",
+      invalidMessage: "Please enter valid numeric Width.",
+    }),
+    height: validationRules.positiveNumber({
+      requiredMessage: "Please enter Height of business premises.",
+      invalidMessage: "Please enter valid numeric Height.",
+    }),
+    lengthUnit: validationRules.requiredText("Please select Unit for Length."),
+    widthUnit: validationRules.requiredText("Please select Unit for Width."),
+    heightUnit: validationRules.requiredText("Please select Unit for Height."),
+    propertyTaxNumber: validationRules.requiredText(
+      "Please enter Property Tax Number (Business Premises)."
+    ),
+    businessPremisesAddress: validationRules.requiredText(
+      "Please enter Address of Place Used for Business."
+    ),
+    numberOfPartners: validationRules.optionalText(),
+    existingLicenseNumber: validationRules.optionalText(),
+    existingLicenseExpiryDate: validationRules.optionalText(),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (values.businessType === "Other" && !toCleanString(values.businessTypeOther)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["businessTypeOther"],
+        message: "Please specify Business Type when 'Other' is selected.",
+      });
+    }
+
+    if (values.spaceType === "Other" && !toCleanString(values.spaceTypeOther)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["spaceTypeOther"],
+        message: "Please specify Space Type when 'Other' is selected.",
+      });
+    }
+
+    const partnerCount = parseInt(values.numberOfPartners, 10);
+    if (values.businessType === "Partnership" || values.businessType === "Company") {
+      if (isNaN(partnerCount) || partnerCount < 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["numberOfPartners"],
+          message:
+            "Please enter Number of Partners (at least 1 for Partnership/Company).",
+        });
+      }
+    }
+
+    if (!isNaN(partnerCount) && partnerCount > 0) {
+      for (let i = 1; i <= Math.min(partnerCount, 20); i++) {
+        if (!toCleanString(values[`partnerName_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerName_${i}`],
+            message: `Please enter Business Partner Name for Sr. No. ${i}.`,
+          });
+        }
+        const partnerAadhaar = toCleanString(values[`partnerAadhaar_${i}`]);
+        if (!partnerAadhaar) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerAadhaar_${i}`],
+            message: `Please enter Aadhaar Number / MahaSarathi ID for Partner ${i}.`,
+          });
+        } else if (REGEX.digitsOnly.test(partnerAadhaar) && partnerAadhaar.length !== 12) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerAadhaar_${i}`],
+            message: `Please enter valid 12 digit Aadhaar Number for Partner ${i}.`,
+          });
+        }
+      }
+    }
+
+    if (values.applicationType === "Renewal of Trade License") {
+      if (!toCleanString(values.existingLicenseNumber)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["existingLicenseNumber"],
+          message: "Please enter Existing Trade License Number.",
+        });
+      }
+      if (!toCleanString(values.existingLicenseExpiryDate)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["existingLicenseExpiryDate"],
+          message: "Please select Existing Trade License Expiry Date.",
+        });
+      }
+    }
+  });
+
+export const tradeLicenseModificationValidationSchema = z
+  .object({
+    modificationType: validationRules.requiredText("Please select Type of Modification."),
+    tradeLicenseNumber: validationRules.requiredText("Please enter Trade License Number."),
+    businessName: validationRules.requiredText("Please enter Name of Business."),
+    natureOfBusiness: validationRules.requiredText("Please enter Nature of Business."),
+    ownershipDetails: validationRules.requiredText(
+      "Please enter Ownership Details of Business."
+    ),
+    applicantAadhaar: validationRules.aadhaar({
+      required: false,
+      invalidMessage: "Please enter valid 12 digit Applicant Aadhaar Number.",
+    }),
+    applicantGender: validationRules.requiredText("Please select Gender of Applicant."),
+    applicantName: validationRules.requiredText("Please enter Name of Applicant."),
+    email: validationRules.email({ required: false }),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    updatedTradeName: validationRules.requiredText("Please enter Updated / New Trade Name."),
+    updatedNatureOfTrade: validationRules.requiredText(
+      "Please enter Updated Nature of Trade."
+    ),
+    updatePartnerCount: validationRules.requiredText(
+      "Please select whether you want to update Partner Count."
+    ),
+    updatedPartnerCount: validationRules.optionalText(),
+    updatePartnerNames: validationRules.requiredText(
+      "Please select whether you want to update Partner Name(s)."
+    ),
+    tradeLicenseValidUpto: validationRules.requiredText(
+      "Please select Trade License Valid Upto date."
+    ),
+    applicantConsent: validationRules.acceptedCheckbox(
+      "Please read and accept the self-declaration and undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (values.updatePartnerCount === "Yes") {
+      const count = toCleanString(values.updatedPartnerCount);
+      if (!count) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["updatedPartnerCount"],
+          message: "Please enter Updated Partner Count.",
+        });
+      } else if (!REGEX.digitsOnly.test(count) || Number(count) < 1) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["updatedPartnerCount"],
+          message: "Updated Partner Count must be a valid positive number.",
+        });
+      }
+    }
+  });
+
+export const tradeLicenseTransferValidationSchema = z
+  .object({
+    transferType: validationRules.requiredText("Please select Type of Transfer."),
+    tradeLicenseNumber: validationRules.requiredText("Please enter Trade License Number."),
+    oldLicenseHolderName: validationRules.requiredText(
+      "Please enter Old License Holder Name."
+    ),
+    applicantAadhaar: validationRules.aadhaarOrMahaSarathi({
+      requiredMessage: "Please enter Applicant Aadhaar Number / MahaSarathi ID.",
+      invalidMessage: "Please enter valid 12 digit Applicant Aadhaar Number.",
+    }),
+    gender: validationRules.requiredText("Please select Gender."),
+    applicantAddress: validationRules.requiredText("Please enter Applicant Address."),
+    mobileNumber: validationRules.mobile({ required: false }),
+    email: validationRules.email({ required: false }),
+    numberOfPartners: validationRules.integerMin(1, {
+      requiredMessage: "Please enter Updated Number of Partners.",
+      invalidMessage: "Please enter valid Updated Number of Partners (at least 1).",
+    }),
+    applicantAcceptance: validationRules.acceptedCheckbox(
+      "Please read and accept the self-declaration."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    const partnerCount = parseInt(values.numberOfPartners, 10);
+    if (!isNaN(partnerCount) && partnerCount >= 1) {
+      for (let i = 1; i <= Math.min(partnerCount, 20); i++) {
+        if (!toCleanString(values[`partnerName_${i}`])) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerName_${i}`],
+            message: `Please enter Partner Name for Sr. No. ${i}.`,
+          });
+        }
+        const aadhaar = toCleanString(values[`partnerAadhaar_${i}`]);
+        if (!aadhaar) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerAadhaar_${i}`],
+            message: `Please enter Aadhaar Number for Partner ${i}.`,
+          });
+        } else if (REGEX.digitsOnly.test(aadhaar) && aadhaar.length !== 12) {
+          ctx.addIssue({
+            code: "custom",
+            path: [`partnerAadhaar_${i}`],
+            message: `Please enter valid 12 digit Aadhaar Number for Partner ${i}.`,
+          });
+        }
+      }
+    }
+  });
+
+/* ============================================================================
+ * 6. WATER DEPARTMENT SCHEMAS (4 FORMS)
+ * ============================================================================ */
+
+export const newWaterConnectionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaarOrMahaSarathi({
+      requiredMessage: "Please enter Owner Aadhaar Number / MahaSarathi ID.",
+    }),
+    ownerName: validationRules.requiredText("Please enter Owner Name."),
+    gender: validationRules.requiredText("Please select Gender."),
+    mobileNumber: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+      invalidMessage: "Please enter a valid 10-digit mobile number.",
+    }),
+    email: validationRules.email({ required: false }),
+    propertyNumber: validationRules.requiredText("Please enter Property Number."),
+    propertyAddress: validationRules.requiredText("Please enter Property Address."),
+    connectionUsage: validationRules.requiredText("Please select Connection Usage."),
+    connectionPurpose: validationRules.requiredText("Please select Connection Purpose."),
+    tapSize: validationRules.requiredText("Please select Tap Size."),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration and undertaking."
+    ),
+  })
+  .passthrough();
+
+export const plumberEmpanelmentValidationSchema = z
+  .object({
+    aadhaarOrMahaSarathi: validationRules.aadhaarOrMahaSarathi({
+      requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
+    }),
+    applicantFullName: validationRules.requiredText("Please enter Applicant's Full Name."),
+    gender: validationRules.requiredText("Please select Gender."),
+    address: validationRules.requiredText("Please enter Address."),
+    mobileNumber: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    technicalQualification: validationRules.requiredText(
+      "Please enter Technical Qualification."
+    ),
+    aadhaarLinkedMobile: validationRules.mobile({
+      requiredMessage: "Please enter Aadhaar-linked Mobile Number.",
+      invalidMessage: "Please enter valid 10 digit Aadhaar-linked Mobile Number.",
+    }),
+    otp: validationRules.otp({
+      min: 4,
+      max: 8,
+      requiredMessage: "Please enter OTP.",
+      invalidMessage: "Please enter valid OTP (4 to 8 digits).",
+    }),
+    applicantAcceptance: validationRules.acceptedCheckbox(
+      "Please read and accept the self-declaration."
+    ),
+  })
+  .passthrough();
+
+export const waterDisconnectionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage: "Please enter Aadhaar Number / MahaSarathi ID.",
+    }),
+    gender: validationRules.requiredText("Please select Gender."),
+    ownerName: validationRules.requiredText("Please enter Owner Name (As per Aadhaar)."),
+    email: validationRules.email({ required: false }),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    waterConnectionNumber: validationRules.requiredText(
+      "Please enter Water Connection Number."
+    ),
+    propertyAddress: validationRules.requiredText(
+      "Please enter detailed address of property where water connection is taken."
+    ),
+    disconnectionType: validationRules.requiredText("Please select Disconnection Type."),
+    disconnectionStartDate: validationRules.requiredText(
+      "Please select Disconnection Start Date."
+    ),
+    disconnectionEndDate: validationRules.optionalText(),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration and undertaking."
+    ),
+  })
+  .passthrough()
+  .superRefine((values, ctx) => {
+    if (
+      values.disconnectionType === "Temporary" &&
+      !toCleanString(values.disconnectionEndDate)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["disconnectionEndDate"],
+        message: "Please select Disconnection End Date for temporary disconnection.",
+      });
+    }
+
+    if (values.disconnectionType === "Temporary") {
+      addDateRangeIssue(
+        values.disconnectionStartDate,
+        values.disconnectionEndDate,
+        ctx,
+        "disconnectionEndDate",
+        "Disconnection End Date cannot be earlier than Start Date."
+      );
+    }
+  });
+
+export const waterReconnectionValidationSchema = z
+  .object({
+    ownerAadhaar: validationRules.aadhaar({
+      requiredMessage:
+        "Please enter Property Owner's Aadhaar Number / MahaSarathi ID.",
+    }),
+    ownerName: validationRules.requiredText("Please enter Owner's Name."),
+    gender: validationRules.requiredText("Please select Gender."),
+    mobile: validationRules.mobile({
+      requiredMessage: "Please enter Mobile Number.",
+    }),
+    email: validationRules.email({ required: false }),
+    waterConnectionNumber: validationRules.requiredText(
+      "Please enter Water Connection Number to be Reconnected."
+    ),
+    propertyNumber: validationRules.requiredText("Please enter Property Number."),
+    propertyAddress: validationRules.requiredText("Please enter Property Address."),
+    declarationAccepted: validationRules.acceptedCheckbox(
+      "Please accept the declaration and undertaking."
+    ),
+  })
+  .passthrough();

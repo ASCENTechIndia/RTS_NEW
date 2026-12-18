@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  tradeLicenseTransferValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,33 +26,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 /* ------------------------------------------------------------------ */
 /*  Option constants                                                   */
@@ -126,6 +110,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -135,7 +121,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -167,20 +158,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -217,7 +211,7 @@ const RadioPair = ({
   required = false,
 }) => (
   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={nameEn}>
       <Label className="font-medium">
         {enLabel} {required && <span className="text-red-500">*</span>}
       </Label>
@@ -234,6 +228,7 @@ const RadioPair = ({
           </label>
         ))}
       </div>
+      <FieldError name={nameEn} />
     </div>
 
     <div className="space-y-2">
@@ -279,99 +274,6 @@ const SubSectionHeader = ({ english, marathi }) => (
 /* ------------------------------------------------------------------ */
 const TradeLicenseTransferForm = () => {
   const handleSubmit = async (values) => {
-    /* ---------- required fields ---------- */
-    const requiredFields = [
-      ["transferType", "Please select Type of Transfer."],
-      ["tradeLicenseNumber", "Please enter Trade License Number."],
-      ["oldLicenseHolderName", "Please enter Old License Holder Name."],
-      [
-        "applicantAadhaar",
-        "Please enter Applicant Aadhaar Number / MahaSarathi ID.",
-      ],
-      ["gender", "Please select Gender."],
-      ["applicantAddress", "Please enter Applicant Address."],
-      ["numberOfPartners", "Please enter Updated Number of Partners."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    /* ---------- Aadhaar validation ---------- */
-    if (
-      /^\d+$/.test(values.applicantAadhaar) &&
-      values.applicantAadhaar.length !== 12
-    ) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Applicant Aadhaar Number.",
-      });
-      return;
-    }
-
-    /* ---------- Mobile (optional but validate if entered) ---------- */
-    if (
-      String(values.mobileNumber || "").trim() &&
-      !/^\d{10}$/.test(values.mobileNumber)
-    ) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Mobile Number.",
-      });
-      return;
-    }
-
-    /* ---------- Email (optional but validate if entered) ---------- */
-    if (
-      String(values.email || "").trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
-    ) {
-      await Swal.fire({
-        text: "Please enter valid Email ID.",
-      });
-      return;
-    }
-
-    /* ---------- Partners ---------- */
-    const partnerCount = parseInt(values.numberOfPartners, 10);
-    if (isNaN(partnerCount) || partnerCount < 1) {
-      await Swal.fire({
-        text: "Please enter valid Updated Number of Partners (at least 1).",
-      });
-      return;
-    }
-
-    for (let i = 1; i <= Math.min(partnerCount, 20); i++) {
-      if (!String(values[`partnerName_${i}`] || "").trim()) {
-        await Swal.fire({
-          text: `Please enter Partner Name for Sr. No. ${i}.`,
-        });
-        return;
-      }
-      const aadhaar = String(values[`partnerAadhaar_${i}`] || "").trim();
-      if (!aadhaar) {
-        await Swal.fire({
-          text: `Please enter Aadhaar Number for Partner ${i}.`,
-        });
-        return;
-      }
-      if (/^\d+$/.test(aadhaar) && aadhaar.length !== 12) {
-        await Swal.fire({
-          text: `Please enter valid 12 digit Aadhaar Number for Partner ${i}.`,
-        });
-        return;
-      }
-    }
-
-    /* ---------- Acceptance ---------- */
-    if (!values.applicantAcceptance) {
-      await Swal.fire({
-        text: "Please read and accept the self-declaration.",
-      });
-      return;
-    }
-
     console.log("Trade License Transfer Application:", values);
 
     Swal.fire({
@@ -383,6 +285,7 @@ const TradeLicenseTransferForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(tradeLicenseTransferValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
@@ -395,6 +298,7 @@ const TradeLicenseTransferForm = () => {
 
         return (
           <Form className="w-full">
+            <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
                 <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -482,6 +386,7 @@ const TradeLicenseTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
+                      translit="none"
                     />
 
                     <FieldPair
@@ -515,7 +420,7 @@ const TradeLicenseTransferForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -557,7 +462,7 @@ const TradeLicenseTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -592,7 +497,7 @@ const TradeLicenseTransferForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={2}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <SubSectionHeader
@@ -640,7 +545,7 @@ const TradeLicenseTransferForm = () => {
                               setFieldValue={setFieldValue}
                               required
                               maxLength={12}
-                              translit="digits"
+                              translit="none"
                             />
                           </React.Fragment>
                         );
@@ -689,42 +594,46 @@ const TradeLicenseTransferForm = () => {
                     </div>
 
                     {/* Acceptance checkbox */}
-                    <div className="grid grid-cols-1 gap-3 border-b pb-4 md:grid-cols-2">
-                      <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={values.applicantAcceptance}
-                          onChange={(e) =>
-                            setFieldValue(
-                              "applicantAcceptance",
-                              e.target.checked,
-                            )
-                          }
-                          className="mt-1 h-4 w-4"
-                        />
-                        <span>
-                          Applicant Acceptance — I / We have read and accepted
-                          the above declaration.
-                        </span>
-                      </label>
+                    <div className="border-b pb-4" data-field="applicantAcceptance">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                        <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
+                          <input
+                            type="checkbox"
+                            name="applicantAcceptance"
+                            checked={values.applicantAcceptance}
+                            onChange={(e) =>
+                              setFieldValue(
+                                "applicantAcceptance",
+                                e.target.checked,
+                              )
+                            }
+                            className="mt-1 h-4 w-4"
+                          />
+                          <span>
+                            Applicant Acceptance — I / We have read and accepted
+                            the above declaration.
+                          </span>
+                        </label>
 
-                      <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={values.applicantAcceptanceMr}
-                          onChange={(e) =>
-                            setFieldValue(
-                              "applicantAcceptanceMr",
-                              e.target.checked,
-                            )
-                          }
-                          className="mt-1 h-4 w-4"
-                        />
-                        <span>
-                          अर्जदाराची संमती — मी / आम्ही वरील स्वयंघोषणापत्र
-                          वाचून स्वीकारले आहे.
-                        </span>
-                      </label>
+                        <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={values.applicantAcceptanceMr}
+                            onChange={(e) =>
+                              setFieldValue(
+                                "applicantAcceptanceMr",
+                                e.target.checked,
+                              )
+                            }
+                            className="mt-1 h-4 w-4"
+                          />
+                          <span>
+                            अर्जदाराची संमती — मी / आम्ही वरील स्वयंघोषणापत्र
+                            वाचून स्वीकारले आहे.
+                          </span>
+                        </label>
+                      </div>
+                      <FieldError name="applicantAcceptance" />
                     </div>
 
                     <FieldPair

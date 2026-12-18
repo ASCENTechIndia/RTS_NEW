@@ -11,6 +11,14 @@ import { LockIcon } from "@/components/icons/lock";
 import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { ShieldCheckIcon } from "@/components/icons/shield-check";
 import { useAuth } from "@/context/AuthContext";
+import {
+    userIdLoginValidationSchema,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+} from "@/components/validation/FormValidationHelpers";
 
 const Login = () => {
     const location = useLocation();
@@ -73,32 +81,6 @@ const Login = () => {
         const mobile = values.mobile.trim();
         const password = values.in_password.trim();
 
-        if (!mobile) {
-            setError("Please enter mobile number");
-            return;
-        }
-
-        if (!/^\d{10}$/.test(mobile)) {
-            setError("Please enter valid 10 digit mobile number");
-            return;
-        }
-
-        if (!password) {
-            setError("Please enter password");
-            return;
-        }
-
-        if (!values.captcha.trim()) {
-            setError("Please enter CAPTCHA");
-            return;
-        }
-
-        if (values.captcha !== captchaValue) {
-            setError("Invalid CAPTCHA");
-            refreshCaptcha();
-            return;
-        }
-
         if (!ulbId) {
             setError("ULB information not found");
             return;
@@ -150,30 +132,43 @@ const Login = () => {
                     </div>
                 </div>
                 <div className="z-10 w-full p-5 lg:w-[70%] lg:px-1.5 lg:py-5">
-                    <Formik initialValues={{ mobile: "", in_password: "", captcha: "" }} onSubmit={handleLogin}>
-                        {({ values, handleChange }) => (
+                    <Formik
+                        initialValues={{ mobile: "", in_password: "", captcha: "" }}
+                        validate={zodToFormikValidate(() => userIdLoginValidationSchema(captchaValue))}
+                        onSubmit={handleLogin}
+                    >
+                        {({ values, errors, touched, handleChange, handleBlur }) => (
                             <Form className="space-y-4">
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
+                                <FormValidationObserver
+                                    onValidationError={(validationErrors) => {
+                                        if (validationErrors?.captcha) {
+                                            refreshCaptcha();
+                                        }
+                                    }}
+                                />
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} data-field="mobile">
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
                                             <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="Mobile Number" required className="sm:w-36" />
                                             <span>:</span>
                                         </div>
-                                        <Input id="mobile" name="mobile" type="tel" value={values.mobile} onChange={(e) => { const value = e.target.value.replace(/\D/g, ""); handleChange({ target: { name: "mobile", value } }); }} placeholder="Enter mobile number" autoComplete="tel" maxLength={10} onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
+                                        <Input id="mobile" name="mobile" type="tel" value={values.mobile} onChange={(e) => { const value = e.target.value.replace(/\D/g, ""); handleChange({ target: { name: "mobile", value } }); }} onBlur={handleBlur} placeholder="Enter mobile number" autoComplete="tel" maxLength={10} onCopy={blockClipboard} onPaste={blockClipboard} className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.mobile && errors.mobile ? "border-red-500" : ""}`} />
                                     </div>
+                                    <FieldError name="mobile" />
                                 </motion.div>
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }} data-field="in_password">
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
                                             <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                             <Label text="Password" required className="sm:w-36" />
                                             <span>:</span>
                                         </div>
-                                        <Input id="in_password" name="in_password" type="password" value={values.in_password} onChange={handleChange} placeholder="Enter password" autoComplete="current-password" onCopy={blockClipboard} onPaste={blockClipboard} className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
+                                        <Input id="in_password" name="in_password" type="password" value={values.in_password} onChange={handleChange} onBlur={handleBlur} placeholder="Enter password" autoComplete="current-password" onCopy={blockClipboard} onPaste={blockClipboard} className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.in_password && errors.in_password ? "border-red-500" : ""}`} />
                                     </div>
+                                    <FieldError name="in_password" />
                                 </motion.div>
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} data-field="captcha">
                                     <div className="sm:flex grid items-center gap-2">
                                         <div className="flex items-center gap-1">
                                             <ShieldCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
@@ -186,7 +181,8 @@ const Login = () => {
                                         <Button type="button" variant="outline" onClick={refreshCaptcha} title="Refresh CAPTCHA"><RefreshCWIcon size={17} /></Button>
                                         {/* </div> */}
                                     </div>
-                                    <Input id="captcha" name="captcha" value={values.captcha} onChange={handleChange} placeholder="Enter CAPTCHA" autoComplete="off" onCopy={blockClipboard} onPaste={blockClipboard} className="mt-2 h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]" />
+                                    <Input id="captcha" name="captcha" value={values.captcha} onChange={handleChange} onBlur={handleBlur} placeholder="Enter CAPTCHA" autoComplete="off" onCopy={blockClipboard} onPaste={blockClipboard} className={`mt-2 h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.captcha && errors.captcha ? "border-red-500" : ""}`} />
+                                    <FieldError name="captcha" />
                                 </motion.div>
                                 <Button type="submit" disabled={loading} className="h-11 w-full rounded-xl bg-[#0E6E8C] text-sm font-semibold text-white shadow-md hover:bg-blue-900">
                                     {loading ? <span className="flex items-center gap-2"><RefreshCWIcon size={16} />Logging in...</span> : "Login"}

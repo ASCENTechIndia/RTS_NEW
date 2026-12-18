@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  tradeLicenseModificationValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -14,33 +24,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const initialValues = {
   // Application Details
@@ -127,6 +111,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -136,7 +122,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -168,20 +159,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -213,64 +207,6 @@ const SectionHeader = ({ english, marathi }) => (
 
 const TradeLicenseModificationForm = () => {
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      ["modificationType", "Please select Type of Modification."],
-      ["tradeLicenseNumber", "Please enter Trade License Number."],
-      ["businessName", "Please enter Name of Business."],
-      ["natureOfBusiness", "Please enter Nature of Business."],
-      ["ownershipDetails", "Please enter Ownership Details of Business."],
-      ["applicantGender", "Please select Gender of Applicant."],
-      ["applicantName", "Please enter Name of Applicant."],
-      ["mobile", "Please enter Mobile Number."],
-      ["updatedTradeName", "Please enter Updated / New Trade Name."],
-      ["updatedNatureOfTrade", "Please enter Updated Nature of Trade."],
-      [
-        "updatePartnerCount",
-        "Please select whether you want to update Partner Count.",
-      ],
-      [
-        "updatePartnerNames",
-        "Please select whether you want to update Partner Name(s).",
-      ],
-      ["tradeLicenseValidUpto", "Please select Trade License Valid Upto date."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    if (
-      values.updatePartnerCount === "Yes" &&
-      !String(values.updatedPartnerCount || "").trim()
-    ) {
-      await Swal.fire({
-        text: "Please enter Updated Partner Count.",
-      });
-      return;
-    }
-
-    if (values.applicantAadhaar && !/^\d{12}$/.test(values.applicantAadhaar)) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Applicant Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.mobile)) {
-      await Swal.fire({ text: "Please enter valid 10 digit Mobile Number." });
-      return;
-    }
-
-    if (!values.applicantConsent) {
-      await Swal.fire({
-        text: "Please read and accept the self-declaration and undertaking.",
-      });
-      return;
-    }
-
     console.log("Trade License Modification Application:", values);
 
     Swal.fire({
@@ -282,11 +218,13 @@ const TradeLicenseModificationForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(tradeLicenseModificationValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
       {({ values, setFieldValue, resetForm }) => (
         <Form className="w-full">
+          <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
               <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -309,7 +247,7 @@ const TradeLicenseModificationForm = () => {
                 <div className="px-4 bg-gray-50">
                   {/* Type of Modification */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="modificationType">
                       <Label className="font-medium">
                         Type of Modification{" "}
                         <span className="text-red-500">*</span>
@@ -342,6 +280,7 @@ const TradeLicenseModificationForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="modificationType" />
                     </div>
 
                     <div className="space-y-2">
@@ -387,7 +326,7 @@ const TradeLicenseModificationForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     required
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -427,7 +366,7 @@ const TradeLicenseModificationForm = () => {
                     nameMr="propertyNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -448,12 +387,12 @@ const TradeLicenseModificationForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={12}
-                    translit="digits"
+                    translit="none"
                   />
 
                   {/* Gender of Applicant */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="applicantGender">
                       <Label className="font-medium">
                         Gender of Applicant{" "}
                         <span className="text-red-500">*</span>
@@ -476,6 +415,7 @@ const TradeLicenseModificationForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="applicantGender" />
                     </div>
 
                     <div className="space-y-2">
@@ -537,7 +477,7 @@ const TradeLicenseModificationForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -572,7 +512,7 @@ const TradeLicenseModificationForm = () => {
 
                   {/* Want to Update Partner Count? */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="updatePartnerCount">
                       <Label className="font-medium">
                         Want to Update Partner Count?{" "}
                         <span className="text-red-500">*</span>
@@ -599,6 +539,7 @@ const TradeLicenseModificationForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="updatePartnerCount" />
                       <p className="text-xs text-gray-500">
                         (If Yes, fill next field; if No, proceed to partner
                         details)
@@ -648,12 +589,12 @@ const TradeLicenseModificationForm = () => {
                     required={values.updatePartnerCount === "Yes"}
                     disabled={values.updatePartnerCount !== "Yes"}
                     maxLength={3}
-                    translit="digits"
+                    translit="none"
                   />
 
                   {/* Want to Update Partner Name(s)? */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="updatePartnerNames">
                       <Label className="font-medium">
                         Want to Update Partner Name(s)?{" "}
                         <span className="text-red-500">*</span>
@@ -676,6 +617,7 @@ const TradeLicenseModificationForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="updatePartnerNames" />
                     </div>
 
                     <div className="space-y-2">
@@ -715,7 +657,7 @@ const TradeLicenseModificationForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     multiline
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -758,7 +700,7 @@ const TradeLicenseModificationForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -769,7 +711,7 @@ const TradeLicenseModificationForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={6}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -779,7 +721,7 @@ const TradeLicenseModificationForm = () => {
                     nameMr="partnerOtpMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -840,33 +782,37 @@ const TradeLicenseModificationForm = () => {
                   </div>
 
                   {/* Consent Checkbox */}
-                  <div className="flex items-start gap-3 rounded-md border p-4">
-                    <input
-                      type="checkbox"
-                      id="applicantConsent"
-                      checked={values.applicantConsent}
-                      onChange={(e) =>
-                        setFieldValue("applicantConsent", e.target.checked)
-                      }
-                      className="mt-1 h-4 w-4"
-                    />
-                    <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                      <label
-                        htmlFor="applicantConsent"
-                        className="cursor-pointer"
-                      >
-                        Applicant Consent{" "}
-                        <span className="text-red-500">*</span> : I / We have
-                        read and accepted the above declaration.
-                      </label>
-                      <label
-                        htmlFor="applicantConsent"
-                        className="cursor-pointer"
-                      >
-                        अर्जदाराची संमती <span className="text-red-500">*</span>{" "}
-                        : मी / आम्ही वरील घोषणापत्र वाचून स्वीकारले आहे.
-                      </label>
+                  <div className="rounded-md border p-4" data-field="applicantConsent">
+                    <div className="flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        id="applicantConsent"
+                        name="applicantConsent"
+                        checked={values.applicantConsent}
+                        onChange={(e) =>
+                          setFieldValue("applicantConsent", e.target.checked)
+                        }
+                        className="mt-1 h-4 w-4"
+                      />
+                      <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                        <label
+                          htmlFor="applicantConsent"
+                          className="cursor-pointer"
+                        >
+                          Applicant Consent{" "}
+                          <span className="text-red-500">*</span> : I / We have
+                          read and accepted the above declaration.
+                        </label>
+                        <label
+                          htmlFor="applicantConsent"
+                          className="cursor-pointer"
+                        >
+                          अर्जदाराची संमती <span className="text-red-500">*</span>{" "}
+                          : मी / आम्ही वरील घोषणापत्र वाचून स्वीकारले आहे.
+                        </label>
+                      </div>
                     </div>
+                    <FieldError name="applicantConsent" />
                   </div>
 
                   {/* OTP Verification Note */}

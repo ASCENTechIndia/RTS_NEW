@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  propertyTaxReassessmentValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -14,33 +24,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const REASSESSMENT_REASONS = [
   ["areaIncrease", "Area increase", "क्षेत्रफळात वाढ"],
@@ -128,6 +112,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -137,7 +123,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -169,20 +160,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -221,104 +215,6 @@ const SubSectionHeader = ({ english, marathi }) => (
 
 const PropertyTaxReassessmentForm = () => {
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      ["ownerAadhaar", "Please enter Owner Aadhaar No. / MahaSarathi ID."],
-      ["gender", "Please select Gender."],
-      ["ownerFullName", "Please enter Owner Full Name."],
-      ["ownerMobile", "Please enter Owner Mobile No."],
-      ["propertyCategory", "Please select Property category."],
-      ["propertyNumber", "Please enter Property Number."],
-      ["propertyAddress", "Please enter Full Address of Property."],
-      ["previousArea", "Please enter Previous area of property."],
-      ["revisedArea", "Please enter Total area of revised property."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Owner Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.ownerMobile)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Owner Mobile Number.",
-      });
-      return;
-    }
-
-    if (
-      !values.reassessmentReasons ||
-      values.reassessmentReasons.length === 0
-    ) {
-      await Swal.fire({
-        text: "Please select at least one Reason for reassessment.",
-      });
-      return;
-    }
-
-    // Conditional check: Change in Use
-    if (values.reassessmentReasons.includes("changeInUse")) {
-      if (!String(values.previousUsage || "").trim()) {
-        await Swal.fire({
-          text: "Please enter Previous usage of property.",
-        });
-        return;
-      }
-      if (!String(values.newUsage || "").trim()) {
-        await Swal.fire({
-          text: "Please select New usage of property.",
-        });
-        return;
-      }
-    }
-
-    // Conditional check: Subdivision
-    if (values.reassessmentReasons.includes("subdivision")) {
-      const subCount = parseInt(values.numberOfSubdivisions, 10);
-      if (isNaN(subCount) || subCount < 1) {
-        await Swal.fire({
-          text: "Please enter a valid Number of subdivisions.",
-        });
-        return;
-      }
-
-      for (let i = 1; i <= Math.min(subCount, 20); i++) {
-        if (!String(values[`subdivisionNo_${i}`] || "").trim()) {
-          await Swal.fire({
-            text: `Please enter Subdivision No. ${i}.`,
-          });
-          return;
-        }
-        if (!String(values[`subdivisionArea_${i}`] || "").trim()) {
-          await Swal.fire({
-            text: `Please enter Area of subdivision ${i} (sq. m.).`,
-          });
-          return;
-        }
-        if (!String(values[`subdivisionIgr_${i}`] || "").trim()) {
-          await Swal.fire({
-            text: `Please enter IGR Order / Deed / Court Order details for subdivision ${i}.`,
-          });
-          return;
-        }
-      }
-    }
-
-    if (!values.selfDeclarationAccepted) {
-      await Swal.fire({
-        text: "Please read and accept the self-declaration.",
-      });
-      return;
-    }
-
     console.log("Property Tax Reassessment Application:", values);
 
     Swal.fire({
@@ -339,6 +235,7 @@ const PropertyTaxReassessmentForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(propertyTaxReassessmentValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
@@ -351,6 +248,7 @@ const PropertyTaxReassessmentForm = () => {
 
         return (
           <Form className="w-full">
+            <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
                 <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -380,12 +278,12 @@ const PropertyTaxReassessmentForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
-                      translit="digits"
+                      translit="none"
                     />
 
                     {/* Gender */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="gender">
                         <Label className="font-medium">
                           Gender <span className="text-red-500">*</span>
                         </Label>
@@ -405,6 +303,7 @@ const PropertyTaxReassessmentForm = () => {
                             </label>
                           ))}
                         </div>
+                        <FieldError name="gender" />
                       </div>
 
                       <div className="space-y-2">
@@ -455,7 +354,7 @@ const PropertyTaxReassessmentForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -481,7 +380,7 @@ const PropertyTaxReassessmentForm = () => {
                   <div className="px-4 bg-gray-50">
                     {/* Property category */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="propertyCategory">
                         <Label className="font-medium">
                           Property category{" "}
                           <span className="text-red-500">*</span>
@@ -504,6 +403,7 @@ const PropertyTaxReassessmentForm = () => {
                             </label>
                           ))}
                         </div>
+                        <FieldError name="propertyCategory" />
                       </div>
 
                       <div className="space-y-2">
@@ -537,7 +437,7 @@ const PropertyTaxReassessmentForm = () => {
 
                     {/* Reason for reassessment */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="reassessmentReasons">
                         <Label className="font-medium">
                           Reason for reassessment (select applicable){" "}
                           <span className="text-red-500">*</span>
@@ -565,6 +465,7 @@ const PropertyTaxReassessmentForm = () => {
                             </label>
                           ))}
                         </div>
+                        <FieldError name="reassessmentReasons" />
                       </div>
 
                       <div className="space-y-2">
@@ -606,7 +507,7 @@ const PropertyTaxReassessmentForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -629,7 +530,7 @@ const PropertyTaxReassessmentForm = () => {
                           onChange={(e) => {
                             const val = e.target.value;
                             setFieldValue("latitude", val);
-                            setFieldValue("latitudeMr", toMarathiDigits(val));
+                            setFieldValue("latitudeMr", val);
                           }}
                           placeholder="Enter Latitude"
                         />
@@ -639,7 +540,7 @@ const PropertyTaxReassessmentForm = () => {
                           onChange={(e) => {
                             const val = e.target.value;
                             setFieldValue("longitude", val);
-                            setFieldValue("longitudeMr", toMarathiDigits(val));
+                            setFieldValue("longitudeMr", val);
                           }}
                           placeholder="Enter Longitude"
                         />
@@ -673,7 +574,7 @@ const PropertyTaxReassessmentForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -684,7 +585,7 @@ const PropertyTaxReassessmentForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -694,6 +595,7 @@ const PropertyTaxReassessmentForm = () => {
                       nameMr="igrOrderNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
+                      translit="none"
                     />
                   </div>
                 </section>
@@ -720,7 +622,7 @@ const PropertyTaxReassessmentForm = () => {
 
                     {/* New usage dropdown */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="newUsage">
                         <Label className="font-medium">
                           New usage of property (Dropdown){" "}
                           {values.reassessmentReasons.includes(
@@ -728,6 +630,7 @@ const PropertyTaxReassessmentForm = () => {
                           ) && <span className="text-red-500">*</span>}
                         </Label>
                         <select
+                          name="newUsage"
                           value={values.newUsage}
                           onChange={(e) =>
                             setFieldValue("newUsage", e.target.value)
@@ -741,6 +644,7 @@ const PropertyTaxReassessmentForm = () => {
                             </option>
                           ))}
                         </select>
+                        <FieldError name="newUsage" />
                       </div>
 
                       <div className="space-y-2">
@@ -788,7 +692,7 @@ const PropertyTaxReassessmentForm = () => {
                         "subdivision",
                       )}
                       maxLength={2}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <SubSectionHeader
@@ -825,7 +729,7 @@ const PropertyTaxReassessmentForm = () => {
                               values={values}
                               setFieldValue={setFieldValue}
                               required
-                              translit="digits"
+                              translit="none"
                             />
 
                             <FieldPair
@@ -836,7 +740,7 @@ const PropertyTaxReassessmentForm = () => {
                               values={values}
                               setFieldValue={setFieldValue}
                               required
-                              translit="digits"
+                              translit="none"
                             />
 
                             <FieldPair
@@ -848,6 +752,7 @@ const PropertyTaxReassessmentForm = () => {
                               setFieldValue={setFieldValue}
                               required
                               multiline
+                              translit="none"
                             />
                           </React.Fragment>
                         );
@@ -921,35 +826,39 @@ const PropertyTaxReassessmentForm = () => {
                     ))}
 
                     {/* Acceptance Checkbox */}
-                    <div className="flex items-start gap-3 rounded-md border p-4">
-                      <input
-                        type="checkbox"
-                        id="selfDeclarationAccepted"
-                        checked={values.selfDeclarationAccepted}
-                        onChange={(e) =>
-                          setFieldValue(
-                            "selfDeclarationAccepted",
-                            e.target.checked,
-                          )
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                        <label
-                          htmlFor="selfDeclarationAccepted"
-                          className="cursor-pointer"
-                        >
-                          I have read and accepted the self-declaration.{" "}
-                          <span className="text-red-500">*</span>
-                        </label>
-                        <label
-                          htmlFor="selfDeclarationAccepted"
-                          className="cursor-pointer"
-                        >
-                          मी स्वयंघोषणापत्र वाचून स्वीकारले आहे.{" "}
-                          <span className="text-red-500">*</span>
-                        </label>
+                    <div className="rounded-md border p-4" data-field="selfDeclarationAccepted">
+                      <div className="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          id="selfDeclarationAccepted"
+                          name="selfDeclarationAccepted"
+                          checked={values.selfDeclarationAccepted}
+                          onChange={(e) =>
+                            setFieldValue(
+                              "selfDeclarationAccepted",
+                              e.target.checked,
+                            )
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                          <label
+                            htmlFor="selfDeclarationAccepted"
+                            className="cursor-pointer"
+                          >
+                            I have read and accepted the self-declaration.{" "}
+                            <span className="text-red-500">*</span>
+                          </label>
+                          <label
+                            htmlFor="selfDeclarationAccepted"
+                            className="cursor-pointer"
+                          >
+                            मी स्वयंघोषणापत्र वाचून स्वीकारले आहे.{" "}
+                            <span className="text-red-500">*</span>
+                          </label>
+                        </div>
                       </div>
+                      <FieldError name="selfDeclarationAccepted" />
                     </div>
                   </div>
                 </section>

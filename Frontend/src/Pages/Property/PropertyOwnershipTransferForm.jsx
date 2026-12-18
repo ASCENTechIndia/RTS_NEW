@@ -1,7 +1,17 @@
 
 import React, { useRef, useEffect } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  propertyOwnershipTransferValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
   Card,
@@ -119,35 +129,7 @@ const DEVANAGARI_DIGITS = [
 const toMarathiDigits = (str) =>
   String(str).replace(/\d/g, (digit) => DEVANAGARI_DIGITS[digit]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const response = await fetch(url);
-    const data = await response.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (error) {
-    console.error("Marathi transliteration failed:", error);
-  }
-
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 // ----------------------------------------------------
 // Section Header
@@ -197,7 +179,12 @@ const FieldPair = ({
 
     setFieldValue(name, value);
 
-    if (translit === "none" || disabled || marathiEditedRef.current) {
+    if (disabled || marathiEditedRef.current) {
+      return;
+    }
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
       return;
     }
 
@@ -236,13 +223,16 @@ const FieldPair = ({
   };
 
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
+  const { errorClass: errorClassMr } = useFieldError(nameMr);
 
   return (
     <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
 
       {/* English Field */}
 
-      <div className="min-w-0 space-y-2">
+      <div className="min-w-0 space-y-2" data-field={name}>
         <Label className="leading-5 whitespace-nowrap">
           {label}
           {required && (
@@ -251,19 +241,22 @@ const FieldPair = ({
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           disabled={disabled}
           maxLength={maxLength}
           placeholder={placeholder || `Enter ${label}`}
           onChange={handleEnglishChange}
-          className="bg-white"
+          onBlur={() => setFieldTouched(name, true)}
+          className={`bg-white ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
 
-      <div className="min-w-0 space-y-2">
+      <div className="min-w-0 space-y-2" data-field={nameMr}>
         <Label className="leading-5 whitespace-nowrap">
           {marathiLabel}
           {required && (
@@ -272,6 +265,7 @@ const FieldPair = ({
         </Label>
 
         <Control
+          name={nameMr}
           type={
             multiline
               ? undefined
@@ -284,8 +278,10 @@ const FieldPair = ({
           maxLength={maxLength}
           placeholder={`${marathiLabel} प्रविष्ट करा`}
           onChange={handleMarathiChange}
-          className="bg-white"
+          onBlur={() => nameMr && setFieldTouched(nameMr, true)}
+          className={`bg-white ${errorClassMr}`}
         />
+        {nameMr && <FieldError name={nameMr} />}
       </div>
     </div>
   );
@@ -308,7 +304,7 @@ const ChoicePair = ({
 
     {/* English Options */}
 
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 space-y-2" data-field={name}>
       <Label className="leading-5 whitespace-nowrap">
         {label}
         {required && (
@@ -334,6 +330,7 @@ const ChoicePair = ({
           </label>
         ))}
       </div>
+      <FieldError name={name} />
     </div>
 
     {/* Marathi Options */}
@@ -380,62 +377,70 @@ const SelectPair = ({
   options,
   required = false,
   disabled = false,
-}) => (
-  <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
+}) => {
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
-    <div className="min-w-0 space-y-2">
-      <Label className="leading-5">
-        {label}
-        {required && (
-          <span className="text-red-500"> *</span>
-        )}
-      </Label>
+  return (
+    <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
 
-      <select
-        value={values[name] || ""}
-        onChange={(event) =>
-          setFieldValue(name, event.target.value)
-        }
-        disabled={disabled}
-        className="h-10 w-full rounded-md border bg-white px-3 text-sm"
-      >
-        <option value="">Select</option>
+      <div className="min-w-0 space-y-2" data-field={name}>
+        <Label className="leading-5">
+          {label}
+          {required && (
+            <span className="text-red-500"> *</span>
+          )}
+        </Label>
 
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.en}
-          </option>
-        ))}
-      </select>
+        <select
+          name={name}
+          value={values[name] || ""}
+          onChange={(event) =>
+            setFieldValue(name, event.target.value)
+          }
+          onBlur={() => setFieldTouched(name, true)}
+          disabled={disabled}
+          className={`h-10 w-full rounded-md border bg-white px-3 text-sm ${errorClass}`}
+        >
+          <option value="">Select</option>
+
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.en}
+            </option>
+          ))}
+        </select>
+        <FieldError name={name} />
+      </div>
+
+      <div className="min-w-0 space-y-2">
+        <Label className="leading-5">
+          {marathiLabel}
+          {required && (
+            <span className="text-red-500"> *</span>
+          )}
+        </Label>
+
+        <select
+          value={values[name] || ""}
+          onChange={(event) =>
+            setFieldValue(name, event.target.value)
+          }
+          disabled={disabled}
+          className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+        >
+          <option value="">निवडा</option>
+
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.mr}
+            </option>
+          ))}
+        </select>
+      </div>
     </div>
-
-    <div className="min-w-0 space-y-2">
-      <Label className="leading-5">
-        {marathiLabel}
-        {required && (
-          <span className="text-red-500"> *</span>
-        )}
-      </Label>
-
-      <select
-        value={values[name] || ""}
-        onChange={(event) =>
-          setFieldValue(name, event.target.value)
-        }
-        disabled={disabled}
-        className="h-10 w-full rounded-md border bg-white px-3 text-sm"
-      >
-        <option value="">निवडा</option>
-
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.mr}
-          </option>
-        ))}
-      </select>
-    </div>
-  </div>
-);
+  );
+};
 
 // ----------------------------------------------------
 // Reusable Document Upload Pair
@@ -448,35 +453,40 @@ const DocumentUploadPair = ({
   values,
   setFieldValue,
   required = false,
-}) => (
-  <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
+}) => {
+  const { errorClass } = useFieldError(name);
 
-    <div className="min-w-0 space-y-2">
-      <Label className="leading-5">
-        {label}
-        {required && (
-          <span className="text-red-500"> *</span>
+  return (
+    <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
+
+      <div className="min-w-0 space-y-2" data-field={name}>
+        <Label className="leading-5">
+          {label}
+          {required && (
+            <span className="text-red-500"> *</span>
+          )}
+        </Label>
+
+        <Input
+          name={name}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          onChange={(event) =>
+            setFieldValue(
+              name,
+              event.currentTarget.files?.[0] || null
+            )
+          }
+          className={`bg-white ${errorClass}`}
+        />
+
+        {values[name] && (
+          <p className="text-xs text-green-700">
+            Selected: {values[name].name}
+          </p>
         )}
-      </Label>
-
-      <Input
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png"
-        onChange={(event) =>
-          setFieldValue(
-            name,
-            event.currentTarget.files?.[0] || null
-          )
-        }
-        className="bg-white"
-      />
-
-      {values[name] && (
-        <p className="text-xs text-green-700">
-          Selected: {values[name].name}
-        </p>
-      )}
-    </div>
+        <FieldError name={name} />
+      </div>
 
     <div className="min-w-0 space-y-2">
       <Label className="leading-5">
@@ -493,7 +503,8 @@ const DocumentUploadPair = ({
       </div>
     </div>
   </div>
-);
+  );
+};
 
 // ----------------------------------------------------
 // Declaration Row
@@ -642,114 +653,6 @@ const PropertyOwnershipTransferForm = () => {
   // --------------------------------------------------
 
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      ["Owner ID", values.ownerId],
-      ["Owner Name", values.ownerName],
-      ["Owner Name in Marathi", values.ownerNameMr],
-      ["Gender", values.gender],
-      ["Mobile Number", values.mobileNumber],
-      ["Property Tax Number", values.propertyTaxNumber],
-      ["Transfer Type", values.transferType],
-      ["Registration / Certificate / Order Number", values.registrationNumber],
-      ["Previous Owner ID", values.previousOwnerId],
-      ["Previous Owner Mobile Number", values.previousOwnerMobile],
-      ["New Owner OTP", values.ownerOtp],
-    ];
-
-    for (const [label, value] of requiredFields) {
-      if (!String(value || "").trim()) {
-        await Swal.fire({
-          icon: "warning",
-          title: "Required Field",
-          text: `Please enter ${label}.`,
-        });
-        return;
-      }
-    }
-
-    // Mobile number validation
-    if (!/^[6-9]\d{9}$/.test(values.mobileNumber)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Mobile Number",
-        text: "Please enter a valid 10-digit mobile number.",
-      });
-      return;
-    }
-
-    if (!/^[6-9]\d{9}$/.test(values.previousOwnerMobile)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Previous Owner Mobile Number",
-        text: "Please enter a valid 10-digit mobile number.",
-      });
-      return;
-    }
-
-    // Aadhaar validation only when Aadhaar is selected
-    if (
-      values.identificationType === "AADHAAR" &&
-      !/^\d{12}$/.test(values.ownerId)
-    ) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Aadhaar Number",
-        text: "Please enter a valid 12-digit Aadhaar number.",
-      });
-      return;
-    }
-
-    // OTP validation
-    if (!/^\d{6}$/.test(values.ownerOtp)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid OTP",
-        text: "Please enter a valid 6-digit New Owner OTP.",
-      });
-      return;
-    }
-
-    // Previous owner OTP for Sale / Gift
-    if (
-      ["SALE", "GIFT"].includes(values.transferType) &&
-      values.previousOwnerOtp &&
-      !/^\d{6}$/.test(values.previousOwnerOtp)
-    ) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid OTP",
-        text: "Please enter a valid 6-digit Previous Owner OTP.",
-      });
-      return;
-    }
-
-    // Mandatory transfer document validation
-    const applicableDocuments =
-      documentOptions[values.transferType] || [];
-
-    const missingDocument = applicableDocuments.find(
-      (document) =>
-        document.required && !values[document.name]
-    );
-
-    if (missingDocument) {
-      Swal.fire({
-        icon: "warning",
-        title: "Required Document Missing",
-        text: `Please upload ${missingDocument.en}.`,
-      });
-      return;
-    }
-
-    if (!values.declarationAccepted) {
-      Swal.fire({
-        icon: "warning",
-        title: "Declaration Required",
-        text: "Please accept the Self-Declaration and Undertaking.",
-      });
-      return;
-    }
-
     // ------------------------------------------------
     // API Integration Point
     // ------------------------------------------------
@@ -836,6 +739,9 @@ const PropertyOwnershipTransferForm = () => {
 
         <Formik
           initialValues={initialValues}
+          validate={zodToFormikValidate(
+            propertyOwnershipTransferValidationSchema(documentOptions)
+          )}
           onSubmit={handleSubmit}
         >
           {({
@@ -849,6 +755,7 @@ const PropertyOwnershipTransferForm = () => {
 
             return (
               <Form className="space-y-5">
+                <FormValidationObserver />
 
                 {/* A. NEW OWNER DETAILS */}
 
@@ -894,7 +801,7 @@ const PropertyOwnershipTransferForm = () => {
                           ? 12
                           : undefined
                       }
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -942,7 +849,7 @@ const PropertyOwnershipTransferForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -977,7 +884,7 @@ const PropertyOwnershipTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1064,7 +971,7 @@ const PropertyOwnershipTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1076,7 +983,7 @@ const PropertyOwnershipTransferForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1168,7 +1075,7 @@ const PropertyOwnershipTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       disabled
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1189,7 +1096,7 @@ const PropertyOwnershipTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       disabled
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1234,7 +1141,7 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="electricityConsumerNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -1245,7 +1152,7 @@ const PropertyOwnershipTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <ChoicePair
@@ -1412,7 +1319,7 @@ const PropertyOwnershipTransferForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={6}
-                      translit="digits"
+                      translit="none"
                     />
 
                     {["SALE", "GIFT"].includes(values.transferType) && (
@@ -1436,7 +1343,7 @@ const PropertyOwnershipTransferForm = () => {
                           values={values}
                           setFieldValue={setFieldValue}
                           maxLength={6}
-                          translit="digits"
+                          translit="none"
                         />
                       </>
                     )}
@@ -1505,52 +1412,56 @@ const PropertyOwnershipTransferForm = () => {
 
                     {/* Acceptance */}
 
-                    <div className="grid grid-cols-1 gap-4 border-b py-4 md:grid-cols-2">
+                    <div className="border-b py-4" data-field="declarationAccepted">
+                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
-                      <label className="flex cursor-pointer items-start gap-2 text-sm leading-6">
-                        <input
-                          type="checkbox"
-                          checked={values.declarationAccepted}
-                          onChange={(event) =>
-                            setFieldValue(
-                              "declarationAccepted",
-                              event.target.checked
-                            )
-                          }
-                          className="mt-1 h-4 w-4"
-                        />
+                        <label className="flex cursor-pointer items-start gap-2 text-sm leading-6">
+                          <input
+                            type="checkbox"
+                            name="declarationAccepted"
+                            checked={values.declarationAccepted}
+                            onChange={(event) =>
+                              setFieldValue(
+                                "declarationAccepted",
+                                event.target.checked
+                              )
+                            }
+                            className="mt-1 h-4 w-4"
+                          />
 
-                        <span>
-                          <strong>Applicant Acceptance</strong>
-                          <span className="text-red-500"> *</span>
-                          <br />
-                          I/We have read and accepted the
-                          Self-Declaration and Undertaking.
-                        </span>
-                      </label>
+                          <span>
+                            <strong>Applicant Acceptance</strong>
+                            <span className="text-red-500"> *</span>
+                            <br />
+                            I/We have read and accepted the
+                            Self-Declaration and Undertaking.
+                          </span>
+                        </label>
 
-                      <label className="flex cursor-pointer items-start gap-2 border-t pt-3 text-sm leading-6 md:border-l md:border-t-0 md:pl-4 md:pt-0">
-                        <input
-                          type="checkbox"
-                          checked={values.declarationAccepted}
-                          onChange={(event) =>
-                            setFieldValue(
-                              "declarationAccepted",
-                              event.target.checked
-                            )
-                          }
-                          className="mt-1 h-4 w-4"
-                        />
+                        <label className="flex cursor-pointer items-start gap-2 border-t pt-3 text-sm leading-6 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+                          <input
+                            type="checkbox"
+                            checked={values.declarationAccepted}
+                            onChange={(event) =>
+                              setFieldValue(
+                                "declarationAccepted",
+                                event.target.checked
+                              )
+                            }
+                            className="mt-1 h-4 w-4"
+                          />
 
-                        <span>
-                          <strong>अर्जदाराची संमती</strong>
-                          <span className="text-red-500"> *</span>
-                          <br />
-                          मी / आम्ही स्वयंघोषणापत्र व हमीपत्र
-                          वाचून स्वीकारले आहे.
-                        </span>
-                      </label>
+                          <span>
+                            <strong>अर्जदाराची संमती</strong>
+                            <span className="text-red-500"> *</span>
+                            <br />
+                            मी / आम्ही स्वयंघोषणापत्र व हमीपत्र
+                            वाचून स्वीकारले आहे.
+                          </span>
+                        </label>
 
+                      </div>
+                      <FieldError name="declarationAccepted" />
                     </div>
 
                     <FieldPair

@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  waterDisconnectionValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -14,33 +24,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const initialValues = {
   applicationNumber: "",
@@ -95,6 +79,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -104,7 +90,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -136,20 +127,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -181,54 +175,6 @@ const SectionHeader = ({ english, marathi }) => (
 
 const WaterDisconnectionForm = () => {
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      ["ownerAadhaar", "Please enter Aadhaar Number / MahaSarathi ID."],
-      ["gender", "Please select Gender."],
-      ["ownerName", "Please enter Owner Name (As per Aadhaar)."],
-      ["mobile", "Please enter Mobile Number."],
-      ["waterConnectionNumber", "Please enter Water Connection Number."],
-      [
-        "propertyAddress",
-        "Please enter detailed address of property where water connection is taken.",
-      ],
-      ["disconnectionType", "Please select Disconnection Type."],
-      ["disconnectionStartDate", "Please select Disconnection Start Date."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    if (
-      values.disconnectionType === "Temporary" &&
-      !String(values.disconnectionEndDate || "").trim()
-    ) {
-      await Swal.fire({
-        text: "Please select Disconnection End Date for temporary disconnection.",
-      });
-      return;
-    }
-
-    if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-      await Swal.fire({ text: "Please enter valid 12 digit Aadhaar Number." });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.mobile)) {
-      await Swal.fire({ text: "Please enter valid 10 digit Mobile Number." });
-      return;
-    }
-
-    if (!values.declarationAccepted) {
-      await Swal.fire({
-        text: "Please accept the declaration and undertaking.",
-      });
-      return;
-    }
-
     console.log("Water Disconnection Application:", values);
 
     Swal.fire({
@@ -240,6 +186,7 @@ const WaterDisconnectionForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(waterDisconnectionValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
@@ -248,6 +195,7 @@ const WaterDisconnectionForm = () => {
 
         return (
           <Form className="w-full">
+            <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
                 <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -278,12 +226,12 @@ const WaterDisconnectionForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
-                      translit="digits"
+                      translit="none"
                     />
 
                     {/* Gender */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="gender">
                         <Label>
                           Gender <span className="text-red-500">*</span>
                         </Label>
@@ -303,6 +251,7 @@ const WaterDisconnectionForm = () => {
                             </label>
                           ))}
                         </div>
+                        <FieldError name="gender" />
                       </div>
 
                       <div className="space-y-2">
@@ -364,7 +313,7 @@ const WaterDisconnectionForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
                   </div>
                 </section>
@@ -385,7 +334,7 @@ const WaterDisconnectionForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -395,7 +344,7 @@ const WaterDisconnectionForm = () => {
                       nameMr="propertyNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -411,7 +360,7 @@ const WaterDisconnectionForm = () => {
 
                     {/* Disconnection Type */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="disconnectionType">
                         <Label>
                           Disconnection Type{" "}
                           <span className="text-red-500">*</span>
@@ -438,6 +387,7 @@ const WaterDisconnectionForm = () => {
                             </label>
                           ))}
                         </div>
+                        <FieldError name="disconnectionType" />
                       </div>
 
                       <div className="space-y-2">
@@ -503,7 +453,7 @@ const WaterDisconnectionForm = () => {
                       nameMr="plumberNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      translit="digits"
+                      translit="none"
                     />
                   </div>
                 </section>
@@ -544,34 +494,38 @@ const WaterDisconnectionForm = () => {
                   </div>
 
                   <div className="px-4 pb-4">
-                    <div className="flex items-start gap-3 rounded-md border p-4">
-                      <input
-                        type="checkbox"
-                        id="declarationAccepted"
-                        checked={values.declarationAccepted}
-                        onChange={(e) =>
-                          setFieldValue("declarationAccepted", e.target.checked)
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                        <label
-                          htmlFor="declarationAccepted"
-                          className="cursor-pointer"
-                        >
-                          Applicant Acceptance{" "}
-                          <span className="text-red-500">*</span> : I / We
-                          accept the declaration and undertaking.
-                        </label>
-                        <label
-                          htmlFor="declarationAccepted"
-                          className="cursor-pointer"
-                        >
-                          अर्जदाराची संमती{" "}
-                          <span className="text-red-500">*</span> : मी / आम्ही
-                          स्वयंघोषणापत्र व हमीपत्र स्वीकारले आहे.
-                        </label>
+                    <div className="rounded-md border p-4" data-field="declarationAccepted">
+                      <div className="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          id="declarationAccepted"
+                          name="declarationAccepted"
+                          checked={values.declarationAccepted}
+                          onChange={(e) =>
+                            setFieldValue("declarationAccepted", e.target.checked)
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                          <label
+                            htmlFor="declarationAccepted"
+                            className="cursor-pointer"
+                          >
+                            Applicant Acceptance{" "}
+                            <span className="text-red-500">*</span> : I / We
+                            accept the declaration and undertaking.
+                          </label>
+                          <label
+                            htmlFor="declarationAccepted"
+                            className="cursor-pointer"
+                          >
+                            अर्जदाराची संमती{" "}
+                            <span className="text-red-500">*</span> : मी / आम्ही
+                            स्वयंघोषणापत्र व हमीपत्र स्वीकारले आहे.
+                          </label>
+                        </div>
                       </div>
+                      <FieldError name="declarationAccepted" />
                     </div>
 
                     <div className="mt-3 grid grid-cols-1 gap-2 text-xs text-gray-600 md:grid-cols-2">

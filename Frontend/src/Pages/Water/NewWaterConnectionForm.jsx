@@ -1,7 +1,17 @@
 
 import React, { useRef, useEffect } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  newWaterConnectionValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
   Card,
@@ -50,35 +60,7 @@ const DEVANAGARI_DIGITS = [
 const toMarathiDigits = (str) =>
   String(str).replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const SectionHeader = ({ english, marathi }) => (
   <div className="grid grid-cols-1 gap-2 border-b bg-[#eef4fb] px-4 py-3 md:grid-cols-2">
@@ -114,7 +96,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -145,22 +132,27 @@ const FieldPair = ({
   };
 
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   return (
     <div className="grid grid-cols-1 gap-4 py-3 md:grid-cols-2">
-      <div className="space-y-2 min-w-0">
+      <div className="space-y-2 min-w-0" data-field={name}>
         <Label className="leading-5 whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
         <Control
+          name={name}
           type={type}
           value={values[name] || ""}
           disabled={disabled}
           maxLength={maxLength}
           placeholder={placeholder || `Enter ${label}`}
           onChange={handleEnglishChange}
-          className="bg-white"
+          onBlur={() => setFieldTouched(name, true)}
+          className={`bg-white ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       <div className="space-y-2 min-w-0">
@@ -189,7 +181,7 @@ const ChoicePair = ({
   required = false,
 }) => (
   <div className="grid grid-cols-1 gap-4 py-3 md:grid-cols-2">
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={name}>
       <Label className="leading-5 whitespace-nowrap">
         {label} {required && <span className="text-red-500">*</span>}
       </Label>
@@ -211,6 +203,7 @@ const ChoicePair = ({
           </label>
         ))}
       </div>
+      <FieldError name={name} />
     </div>
 
     <div className="space-y-2">
@@ -244,62 +237,7 @@ const DeclarationRow = ({ english, marathi }) => (
 );
 
 const NewWaterConnectionForm = () => {
-  const handleSubmit = async (values, { resetForm }) => {
-    const requiredFields = [
-      ["Owner Aadhaar Number / MahaSarathi ID", values.ownerAadhaar],
-      ["Owner Name", values.ownerName],
-      ["Gender", values.gender],
-      ["Mobile Number", values.mobileNumber],
-      ["Property Number", values.propertyNumber],
-      ["Property Address", values.propertyAddress],
-      ["Connection Usage", values.connectionUsage],
-      ["Connection Purpose", values.connectionPurpose],
-      ["Tap Size", values.tapSize],
-    ];
-
-    const missing = requiredFields.find(
-      ([, value]) => !String(value || "").trim()
-    );
-
-    if (missing) {
-      Swal.fire({
-        icon: "warning",
-        title: "Required Field",
-        text: `Please enter ${missing[0]}.`,
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.mobileNumber)) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Mobile Number",
-        text: "Please enter a valid 10-digit mobile number.",
-      });
-      return;
-    }
-
-    if (
-      values.email &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
-    ) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid Email",
-        text: "Please enter a valid email address.",
-      });
-      return;
-    }
-
-    if (!values.declarationAccepted) {
-      Swal.fire({
-        icon: "warning",
-        title: "Declaration Required",
-        text: "Please accept the declaration and undertaking.",
-      });
-      return;
-    }
-
+  const handleSubmit = async (values) => {
     console.log("Water Connection Application:", values);
 
     Swal.fire({
@@ -323,11 +261,13 @@ const NewWaterConnectionForm = () => {
       <CardContent className="p-4 sm:p-5">
         <Formik
           initialValues={initialValues}
+          validate={zodToFormikValidate(newWaterConnectionValidationSchema)}
           onSubmit={handleSubmit}
           enableReinitialize
         >
           {({ values, setFieldValue, resetForm }) => (
             <Form className="space-y-5">
+              <FormValidationObserver />
 
               {/* OWNER DETAILS */}
               <div className="overflow-hidden rounded-md border">
@@ -346,7 +286,7 @@ const NewWaterConnectionForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={20}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -382,7 +322,7 @@ const NewWaterConnectionForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -413,6 +353,7 @@ const NewWaterConnectionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     required
+                    translit="none"
                   />
 
                   <FieldPair
@@ -437,12 +378,13 @@ const NewWaterConnectionForm = () => {
                   />
 
                   <div className="grid grid-cols-1 gap-4 py-3 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="connectionPurpose">
                       <Label className="whitespace-nowrap">
                         Purpose of Water Connection{" "}
                         <span className="text-red-500">*</span>
                       </Label>
                       <select
+                        name="connectionPurpose"
                         className="h-10 w-full rounded-md border bg-white px-3 text-sm"
                         value={values.connectionPurpose}
                         onChange={(e) =>
@@ -457,6 +399,7 @@ const NewWaterConnectionForm = () => {
                           First-time connection
                         </option>
                       </select>
+                      <FieldError name="connectionPurpose" />
                     </div>
 
                     <div className="space-y-2">
@@ -487,7 +430,7 @@ const NewWaterConnectionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     required
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -497,7 +440,7 @@ const NewWaterConnectionForm = () => {
                     nameMr="plumberNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </div>
@@ -530,45 +473,49 @@ const NewWaterConnectionForm = () => {
                     marathi="तसेच पाणीपट्टी व मालमत्ता कर विहित वेळेत भरेन / भरू, याची मी / आम्ही ग्वाही देतो."
                   />
 
-                  <div className="grid grid-cols-1 gap-4 border-t py-4 md:grid-cols-2">
-                    <label className="flex items-start gap-2 text-sm leading-6">
-                      <input
-                        type="checkbox"
-                        checked={values.declarationAccepted}
-                        onChange={(e) =>
-                          setFieldValue(
-                            "declarationAccepted",
-                            e.target.checked
-                          )
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <span>
-                        Applicant Acceptance{" "}
-                        <span className="text-red-500">*</span>
-                        <br />
-                        I / We accept the declaration and undertaking.
-                      </span>
-                    </label>
+                  <div className="border-t py-4" data-field="declarationAccepted">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <label className="flex items-start gap-2 text-sm leading-6">
+                        <input
+                          type="checkbox"
+                          name="declarationAccepted"
+                          checked={values.declarationAccepted}
+                          onChange={(e) =>
+                            setFieldValue(
+                              "declarationAccepted",
+                              e.target.checked
+                            )
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <span>
+                          Applicant Acceptance{" "}
+                          <span className="text-red-500">*</span>
+                          <br />
+                          I / We accept the declaration and undertaking.
+                        </span>
+                      </label>
 
-                    <label className="flex items-start gap-2 text-sm leading-6">
-                      <input
-                        type="checkbox"
-                        checked={values.declarationAccepted}
-                        onChange={(e) =>
-                          setFieldValue(
-                            "declarationAccepted",
-                            e.target.checked
-                          )
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <span>
-                        अर्जदाराची संमती <span className="text-red-500">*</span>
-                        <br />
-                        मी / आम्ही स्वयंघोषणापत्र व हमीपत्र स्वीकारले आहे.
-                      </span>
-                    </label>
+                      <label className="flex items-start gap-2 text-sm leading-6">
+                        <input
+                          type="checkbox"
+                          checked={values.declarationAccepted}
+                          onChange={(e) =>
+                            setFieldValue(
+                              "declarationAccepted",
+                              e.target.checked
+                            )
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <span>
+                          अर्जदाराची संमती <span className="text-red-500">*</span>
+                          <br />
+                          मी / आम्ही स्वयंघोषणापत्र व हमीपत्र स्वीकारले आहे.
+                        </span>
+                      </label>
+                    </div>
+                    <FieldError name="declarationAccepted" />
                   </div>
                 </div>
               </div>

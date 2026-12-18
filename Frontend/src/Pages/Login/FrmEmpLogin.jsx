@@ -240,6 +240,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
 import { ShieldCheckIcon } from "@/components/icons/shield-check";
+import {
+    employeeLoginValidationSchema,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+} from "@/components/validation/FormValidationHelpers";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
 
@@ -259,28 +267,6 @@ const FrmEmpLogin = () => {
     const handleLogin = async (values) => {
         const userId = values.loginId?.trim();
         const password = values.loginSecret?.trim();
-        const captcha = values.securityCode?.trim();
-
-        if (!userId) {
-            Swal.fire({ text: "Please enter User ID", confirmButtonColor: "#0E6E8C" });
-            return;
-        }
-
-        if (!password) {
-            Swal.fire({ text: "Please enter Password", confirmButtonColor: "#0E6E8C" });
-            return;
-        }
-
-        if (!captcha) {
-            Swal.fire({ text: "Please enter Captcha", confirmButtonColor: "#0E6E8C" });
-            return;
-        }
-
-        if (captcha !== captchaValue) {
-            Swal.fire({ text: "Invalid Captcha", confirmButtonColor: "#0E6E8C" });
-            refreshCaptcha();
-            return;
-        }
 
         try {
             Swal.fire({
@@ -350,11 +336,22 @@ const FrmEmpLogin = () => {
                         <p className="mt-1 text-xs text-slate-500">Use your employee credentials to continue.</p>
                     </div>
 
-                    <Formik initialValues={{ loginId: "", loginSecret: "", securityCode: "" }} onSubmit={handleLogin}>
+                    <Formik
+                        initialValues={{ loginId: "", loginSecret: "", securityCode: "" }}
+                        validate={zodToFormikValidate(() => employeeLoginValidationSchema(captchaValue))}
+                        onSubmit={handleLogin}
+                    >
                         {({ values, errors, touched, handleChange, handleBlur }) => (
                             <Form className="space-y-2" autoComplete="off">
+                                <FormValidationObserver
+                                    onValidationError={(validationErrors) => {
+                                        if (validationErrors?.securityCode) {
+                                            refreshCaptcha();
+                                        }
+                                    }}
+                                />
 
-                                <div className="grid gap-2">
+                                <div className="grid gap-2" data-field="loginId">
                                     <div className="flex items-center gap-1">
                                         <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="User ID" required />
@@ -372,11 +369,12 @@ const FrmEmpLogin = () => {
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck="false"
-                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginId && errors.loginId ? "border-red-400" : ""}`}
+                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginId && errors.loginId ? "border-red-500" : ""}`}
                                     />
+                                    <FieldError name="loginId" />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid gap-2" data-field="loginSecret">
                                     <div className="flex items-center gap-1">
                                         <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Password" required />
@@ -396,7 +394,7 @@ const FrmEmpLogin = () => {
                                             autoCapitalize="none"
                                             spellCheck="false"
                                             style={{ WebkitTextSecurity: showPassword ? "none" : "disc" }}
-                                            className={`h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginSecret && errors.loginSecret ? "border-red-400" : ""}`}
+                                            className={`h-11 rounded-xl border-gray-300 bg-white/80 pr-12 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.loginSecret && errors.loginSecret ? "border-red-500" : ""}`}
                                         />
 
                                         <button
@@ -408,9 +406,10 @@ const FrmEmpLogin = () => {
                                             {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
                                         </button>
                                     </div>
+                                    <FieldError name="loginSecret" />
                                 </div>
 
-                                <div className="grid gap-2">
+                                <div className="grid gap-2" data-field="securityCode">
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-1">
                                             <ShieldCheckIcon size={18} className="shrink-0 text-[#0E6E8C]" />
@@ -449,8 +448,9 @@ const FrmEmpLogin = () => {
                                         autoCorrect="off"
                                         autoCapitalize="none"
                                         spellCheck="false"
-                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.securityCode && errors.securityCode ? "border-red-400" : ""}`}
+                                        className={`h-11 rounded-xl border-gray-300 bg-white/80 text-slate-800 placeholder:text-slate-400 transition-all hover:border-blue-300 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.securityCode && errors.securityCode ? "border-red-500" : ""}`}
                                     />
+                                    <FieldError name="securityCode" />
                                 </div>
 
                                 <Button

@@ -1,7 +1,17 @@
 
 import React, { useEffect, useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+    newPropertyTaxAssessmentValidationSchema,
+    transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+    useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
     Card,
@@ -25,35 +35,7 @@ const DEVANAGARI_DIGITS = [
 const toMarathiDigits = (str = "") =>
     String(str).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
 
-const transliterateToMarathi = async (text) => {
-    if (!text.trim()) return "";
-
-    try {
-        const url =
-            "https://inputtools.google.com/request?" +
-            new URLSearchParams({
-                text,
-                itc: "mr-t-i0-und",
-                num: "1",
-                cp: "0",
-                cs: "1",
-                ie: "utf-8",
-                oe: "utf-8",
-                app: "demopage"
-            });
-
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (data[0] === "SUCCESS") {
-            return data[1][0][1][0];
-        }
-    } catch (error) {
-        console.error("Marathi transliteration failed:", error);
-    }
-
-    return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 // -------------------- Initial Values --------------------
 
@@ -115,6 +97,8 @@ const FieldPair = ({
     placeholder = ""
 }) => {
     const Control = multiline ? Textarea : Input;
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
     const timerRef = useRef(null);
     const requestIdRef = useRef(0);
@@ -129,7 +113,12 @@ const FieldPair = ({
 
         setFieldValue(name, value);
 
-        if (translit === "none" || marathiEditedRef.current) return;
+        if (marathiEditedRef.current) return;
+
+        if (translit === "none") {
+            setFieldValue(nameMr, value);
+            return;
+        }
 
         if (translit === "digits") {
             setFieldValue(nameMr, toMarathiDigits(value));
@@ -171,13 +160,14 @@ const FieldPair = ({
     return (
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
             {/* English Field */}
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-nowrap ">
                     {label}
                     {required && <span className="text-red-500"> *</span>}
                 </Label>
 
                 <Control
+                    name={name}
                     type={
                         multiline
                             ? undefined
@@ -190,8 +180,10 @@ const FieldPair = ({
                     maxLength={maxLength}
                     disabled={disabled}
                     onChange={handleEnglishChange}
-                    className={multiline ? "min-h-20 resize-y" : "w-full"}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
                 />
+                <FieldError name={name} />
             </div>
 
             {/* Marathi Field */}
@@ -246,7 +238,7 @@ const RadioPair = ({
     required = false
 }) => (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-        <div className="space-y-2">
+        <div className="space-y-2" data-field={name}>
             <Label className="font-medium whitespace-nowrap">
                 {label}
                 {required && <span className="text-red-500"> *</span>}
@@ -268,6 +260,7 @@ const RadioPair = ({
                     </label>
                 ))}
             </div>
+            <FieldError name={name} />
         </div>
 
         <div className="space-y-2">
@@ -301,78 +294,6 @@ const RadioPair = ({
 const NewPropertyTaxAssessmentForm = () => {
 
     const handleSubmit = async (values) => {
-        const requiredFields = [
-            ["ownerAadhaar", "Please enter Owner Aadhaar Number."],
-            ["gender", "Please select Owner Gender."],
-            ["ownerName", "Please enter Owner Full Name."],
-            ["mobile", "Please enter Owner Mobile Number."],
-            ["assessmentType", "Please select Assessment Type."],
-            ["propertyAddress", "Please enter Property Address."],
-            ["latitude", "Please enter Property Latitude."],
-            ["longitude", "Please enter Property Longitude."],
-            ["propertyArea", "Please enter Property Area."],
-            ["propertyUsage", "Please enter Use of Property."]
-        ];
-
-        for (const [field, message] of requiredFields) {
-            if (!String(values[field] || "").trim()) {
-                await Swal.fire({ text: message });
-                return;
-            }
-        }
-
-        if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-            await Swal.fire({
-                text: "Please enter valid 12 digit Aadhaar Number."
-            });
-            return;
-        }
-
-        if (!/^\d{10}$/.test(values.mobile)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit Mobile Number."
-            });
-            return;
-        }
-
-        if (
-            values.assessmentType === "OC_RECEIVED" &&
-            (!values.ocOrderNumber.trim() || !values.ocOrderDate)
-        ) {
-            await Swal.fire({
-                text: "Please enter OC Order Number and Date."
-            });
-            return;
-        }
-
-        if (
-            values.assessmentType === "OC_NOT_RECEIVED" &&
-            !values.ccAvailable
-        ) {
-            await Swal.fire({
-                text: "Please select whether CC is available."
-            });
-            return;
-        }
-
-        if (
-            values.assessmentType === "OC_NOT_RECEIVED" &&
-            values.ccAvailable === "YES" &&
-            !values.ccNumber.trim()
-        ) {
-            await Swal.fire({
-                text: "Please enter CC Number."
-            });
-            return;
-        }
-
-        if (!values.declarationAccepted) {
-            await Swal.fire({
-                text: "Please accept the declaration."
-            });
-            return;
-        }
-
         console.log("Property Tax Assessment Application:", values);
 
         await Swal.fire({
@@ -384,10 +305,12 @@ const NewPropertyTaxAssessmentForm = () => {
     return (
         <Formik
             initialValues={initialValues}
+            validate={zodToFormikValidate(newPropertyTaxAssessmentValidationSchema)}
             onSubmit={handleSubmit}
         >
             {({ values, setFieldValue, resetForm }) => (
                 <Form className="w-full">
+                    <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
                         {/* Main Heading */}
@@ -421,7 +344,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={12}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <RadioPair
@@ -457,7 +380,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -519,36 +442,44 @@ const NewPropertyTaxAssessmentForm = () => {
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="latitude">
                                             <Label className="font-medium whitespace-nowrap">
                                                 Property Latitude
                                                 <span className="text-red-500"> *</span>
                                             </Label>
                                             <Input
+                                                name="latitude"
                                                 type="number"
                                                 step="any"
                                                 value={values.latitude}
-                                                onChange={(e) =>
-                                                    setFieldValue("latitude", e.target.value)
-                                                }
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setFieldValue("latitude", val);
+                                                    setFieldValue("latitudeMr", val);
+                                                }}
                                                 placeholder="Enter Latitude"
                                             />
+                                            <FieldError name="latitude" />
                                         </div>
 
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="longitude">
                                             <Label className="font-medium whitespace-nowrap">
                                                 Property Longitude
                                                 <span className="text-red-500"> *</span>
                                             </Label>
                                             <Input
+                                                name="longitude"
                                                 type="number"
                                                 step="any"
                                                 value={values.longitude}
-                                                onChange={(e) =>
-                                                    setFieldValue("longitude", e.target.value)
-                                                }
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setFieldValue("longitude", val);
+                                                    setFieldValue("longitudeMr", val);
+                                                }}
                                                 placeholder="Enter Longitude"
                                             />
+                                            <FieldError name="longitude" />
                                         </div>
 
                                         <div className="space-y-2">
@@ -591,7 +522,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                         nameMr="citySurveyNumberMr"
                                         values={values}
                                         setFieldValue={setFieldValue}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -603,7 +534,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -637,7 +568,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                                 values={values}
                                                 setFieldValue={setFieldValue}
                                                 required
-                                                translit="digits"
+                                                translit="none"
                                             />
 
                                             <FieldPair
@@ -686,7 +617,7 @@ const NewPropertyTaxAssessmentForm = () => {
                                                     values={values}
                                                     setFieldValue={setFieldValue}
                                                     required
-                                                    translit="digits"
+                                                    translit="none"
                                                 />
                                             )}
                                         </>
@@ -740,30 +671,34 @@ const NewPropertyTaxAssessmentForm = () => {
                                         </p>
                                     </div>
 
-                                    <div className="flex items-start gap-3 rounded-md border bg-white p-4">
-                                        <input
-                                            type="checkbox"
-                                            checked={values.declarationAccepted}
-                                            onChange={(e) =>
-                                                setFieldValue(
-                                                    "declarationAccepted",
-                                                    e.target.checked
-                                                )
-                                            }
-                                            className="mt-1 h-4 w-4"
-                                        />
+                                    <div className="rounded-md border bg-white p-4" data-field="declarationAccepted">
+                                        <div className="flex items-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                name="declarationAccepted"
+                                                checked={values.declarationAccepted}
+                                                onChange={(e) =>
+                                                    setFieldValue(
+                                                        "declarationAccepted",
+                                                        e.target.checked
+                                                    )
+                                                }
+                                                className="mt-1 h-4 w-4"
+                                            />
 
-                                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                                            <span>
-                                                I / We have read and accepted the declaration.
-                                                <span className="text-red-500"> *</span>
-                                            </span>
+                                            <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                                                <span>
+                                                    I / We have read and accepted the declaration.
+                                                    <span className="text-red-500"> *</span>
+                                                </span>
 
-                                            <span>
-                                                मी / आम्ही स्वयंघोषणापत्र वाचून स्वीकारले आहे.
-                                                <span className="text-red-500"> *</span>
-                                            </span>
+                                                <span>
+                                                    मी / आम्ही स्वयंघोषणापत्र वाचून स्वीकारले आहे.
+                                                    <span className="text-red-500"> *</span>
+                                                </span>
+                                            </div>
                                         </div>
+                                        <FieldError name="declarationAccepted" />
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

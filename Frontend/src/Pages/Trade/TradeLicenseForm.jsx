@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  tradeLicenseValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,33 +26,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 /* ------------------------------------------------------------------ */
 /*  Option constants                                                   */
@@ -243,6 +227,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -252,7 +238,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -284,20 +275,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -334,7 +328,7 @@ const RadioPair = ({
   required = false,
 }) => (
   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={nameEn}>
       <Label className="font-medium">
         {enLabel} {required && <span className="text-red-500">*</span>}
       </Label>
@@ -351,6 +345,7 @@ const RadioPair = ({
           </label>
         ))}
       </div>
+      <FieldError name={nameEn} />
     </div>
 
     <div className="space-y-2">
@@ -387,42 +382,55 @@ const DimensionRow = ({
   values,
   setFieldValue,
   required = true,
-}) => (
-  <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-    {/* English side */}
-    <div className="flex items-end gap-2">
-      <div className="flex-1 space-y-2">
-        <Label className="font-medium whitespace-nowrap">
-          {enLabel} {required && <span className="text-red-500">*</span>}
-        </Label>
-        <Input
-          type="text"
-          value={values[name] || ""}
-          placeholder={`Enter ${enLabel}`}
-          onChange={(e) => {
-            const val = e.target.value;
-            setFieldValue(name, val);
-            setFieldValue(nameMr, toMarathiDigits(val));
-          }}
-          className="w-full"
-        />
+}) => {
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
+  const { errorClass: unitErrorClass } = useFieldError(unitName);
+
+  return (
+    <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
+      {/* English side */}
+      <div className="space-y-1">
+        <div className="flex items-end gap-2">
+          <div className="flex-1 space-y-2" data-field={name}>
+            <Label className="font-medium whitespace-nowrap">
+              {enLabel} {required && <span className="text-red-500">*</span>}
+            </Label>
+            <Input
+              name={name}
+              type="text"
+              value={values[name] || ""}
+              placeholder={`Enter ${enLabel}`}
+              onChange={(e) => {
+                const val = e.target.value;
+                setFieldValue(name, val);
+                setFieldValue(nameMr, val);
+              }}
+              onBlur={() => setFieldTouched(name, true)}
+              className={`w-full ${errorClass}`}
+            />
+          </div>
+          <div className="w-32 space-y-2" data-field={unitName}>
+            <Label className="font-medium">Unit</Label>
+            <select
+              name={unitName}
+              value={values[unitName] || ""}
+              onChange={(e) => setFieldValue(unitName, e.target.value)}
+              onBlur={() => setFieldTouched(unitName, true)}
+              className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${unitErrorClass}`}
+            >
+              <option value="">Select</option>
+              {UNIT_OPTIONS.map(([val, en]) => (
+                <option key={val} value={val}>
+                  {en}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <FieldError name={name} />
+        <FieldError name={unitName} />
       </div>
-      <div className="w-32 space-y-2">
-        <Label className="font-medium">Unit</Label>
-        <select
-          value={values[unitName] || ""}
-          onChange={(e) => setFieldValue(unitName, e.target.value)}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <option value="">Select</option>
-          {UNIT_OPTIONS.map(([val, en]) => (
-            <option key={val} value={val}>
-              {en}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
 
     {/* Marathi side */}
     <div className="flex items-end gap-2">
@@ -455,7 +463,8 @@ const DimensionRow = ({
       </div>
     </div>
   </div>
-);
+  );
+};
 
 /* ------------------------------------------------------------------ */
 /*  Section headers                                                    */
@@ -479,142 +488,6 @@ const SubSectionHeader = ({ english, marathi }) => (
 /* ------------------------------------------------------------------ */
 const TradeLicenseForm = () => {
   const handleSubmit = async (values) => {
-    /* ---------- basic required fields ---------- */
-    const requiredFields = [
-      ["applicationType", "Please select Application Type."],
-      [
-        "applicantAadhaar",
-        "Please enter Aadhaar Number / MahaSarathi ID of Applicant.",
-      ],
-      ["gender", "Please select Gender of Applicant."],
-      ["applicantName", "Please enter Applicant Name."],
-      ["age", "Please enter Age of Applicant."],
-      ["mobileNumber", "Please enter Mobile Number."],
-      ["address", "Please enter Address."],
-      ["businessName", "Please enter Name of Business."],
-      ["businessNature", "Please enter Nature of Business Details."],
-      ["businessType", "Please select Business Type."],
-      ["spaceType", "Please select Space Type."],
-      ["length", "Please enter Length of business premises."],
-      ["width", "Please enter Width of business premises."],
-      ["height", "Please enter Height of business premises."],
-      ["lengthUnit", "Please select Unit for Length."],
-      ["widthUnit", "Please select Unit for Width."],
-      ["heightUnit", "Please select Unit for Height."],
-      [
-        "propertyTaxNumber",
-        "Please enter Property Tax Number (Business Premises).",
-      ],
-      [
-        "businessPremisesAddress",
-        "Please enter Address of Place Used for Business.",
-      ],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    /* ---------- numeric validations ---------- */
-    if (!/^\d{10}$/.test(values.mobileNumber)) {
-      await Swal.fire({ text: "Please enter valid 10 digit Mobile Number." });
-      return;
-    }
-
-    if (
-      /^\d+$/.test(values.applicantAadhaar) &&
-      values.applicantAadhaar.length !== 12
-    ) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!/^\d+$/.test(values.age) || Number(values.age) < 18) {
-      await Swal.fire({ text: "Please enter valid Age (18 or above)." });
-      return;
-    }
-
-    if (!/^\d+(\.\d+)?$/.test(values.length)) {
-      await Swal.fire({ text: "Please enter valid numeric Length." });
-      return;
-    }
-    if (!/^\d+(\.\d+)?$/.test(values.width)) {
-      await Swal.fire({ text: "Please enter valid numeric Width." });
-      return;
-    }
-    if (!/^\d+(\.\d+)?$/.test(values.height)) {
-      await Swal.fire({ text: "Please enter valid numeric Height." });
-      return;
-    }
-
-    /* ---------- conditional: Business Type "Other" ---------- */
-    if (values.businessType === "Other" && !values.businessTypeOther.trim()) {
-      await Swal.fire({
-        text: "Please specify Business Type when 'Other' is selected.",
-      });
-      return;
-    }
-
-    /* ---------- conditional: Space Type "Other" ---------- */
-    if (values.spaceType === "Other" && !values.spaceTypeOther.trim()) {
-      await Swal.fire({
-        text: "Please specify Space Type when 'Other' is selected.",
-      });
-      return;
-    }
-
-    /* ---------- Business Partners ---------- */
-    const partnerCount = parseInt(values.numberOfPartners, 10);
-    if (
-      values.businessType === "Partnership" ||
-      values.businessType === "Company"
-    ) {
-      if (isNaN(partnerCount) || partnerCount < 1) {
-        await Swal.fire({
-          text: "Please enter Number of Partners (at least 1 for Partnership/Company).",
-        });
-        return;
-      }
-    }
-
-    if (!isNaN(partnerCount) && partnerCount > 0) {
-      for (let i = 1; i <= Math.min(partnerCount, 20); i++) {
-        if (!String(values[`partnerName_${i}`] || "").trim()) {
-          await Swal.fire({
-            text: `Please enter Business Partner Name for Sr. No. ${i}.`,
-          });
-          return;
-        }
-        if (!String(values[`partnerAadhaar_${i}`] || "").trim()) {
-          await Swal.fire({
-            text: `Please enter Aadhaar Number / MahaSarathi ID for Partner ${i}.`,
-          });
-          return;
-        }
-      }
-    }
-
-    /* ---------- Renewal fields ---------- */
-    if (values.applicationType === "Renewal of Trade License") {
-      if (!String(values.existingLicenseNumber || "").trim()) {
-        await Swal.fire({
-          text: "Please enter Existing Trade License Number.",
-        });
-        return;
-      }
-      if (!values.existingLicenseExpiryDate) {
-        await Swal.fire({
-          text: "Please select Existing Trade License Expiry Date.",
-        });
-        return;
-      }
-    }
-
     console.log("Trade License Application:", values);
 
     Swal.fire({
@@ -626,6 +499,7 @@ const TradeLicenseForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(tradeLicenseValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
@@ -640,6 +514,7 @@ const TradeLicenseForm = () => {
 
         return (
           <Form className="w-full">
+            <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
                 <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -671,7 +546,7 @@ const TradeLicenseForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <RadioPair
@@ -704,7 +579,7 @@ const TradeLicenseForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={3}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -716,7 +591,7 @@ const TradeLicenseForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -862,7 +737,7 @@ const TradeLicenseForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -900,7 +775,7 @@ const TradeLicenseForm = () => {
                         values.businessType === "Company"
                       }
                       maxLength={2}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <SubSectionHeader
@@ -948,7 +823,7 @@ const TradeLicenseForm = () => {
                               setFieldValue={setFieldValue}
                               required
                               maxLength={12}
-                              translit="digits"
+                              translit="none"
                             />
                           </React.Fragment>
                         );
@@ -976,6 +851,7 @@ const TradeLicenseForm = () => {
                         values={values}
                         setFieldValue={setFieldValue}
                         required
+                        translit="none"
                       />
 
                       <FieldPair
@@ -1043,7 +919,7 @@ const TradeLicenseForm = () => {
                           </span>
                           , वय{" "}
                           <span className="font-medium underline decoration-dotted">
-                            {values.ageMr || "____"}
+                            {values.ageMr || values.age || "____"}
                           </span>{" "}
                           वर्षे, राहणार{" "}
                           <span className="font-medium underline decoration-dotted">
@@ -1130,7 +1006,7 @@ const TradeLicenseForm = () => {
                       <div className="space-y-1 rounded-md border bg-gray-50 p-3 text-sm">
                         <p>
                           <span className="font-medium">दिनांक:</span>{" "}
-                          {toMarathiDigits(values.applicationDate) || "—"}
+                          {values.applicationDate || "—"}
                         </p>
                         <p>
                           <span className="font-medium">अर्जदाराचे नाव:</span>{" "}
@@ -1138,7 +1014,7 @@ const TradeLicenseForm = () => {
                         </p>
                         <p>
                           <span className="font-medium">मोबाईल क्रमांक:</span>{" "}
-                          {values.mobileNumberMr || "—"}
+                          {values.mobileNumberMr || values.mobileNumber || "—"}
                         </p>
                         <p>
                           <span className="font-medium">

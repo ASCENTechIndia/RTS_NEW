@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  unoccupiedPropertyTaxExemptionValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -14,33 +24,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 const initialValues = {
   // Application Details
@@ -135,6 +119,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -144,7 +130,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -176,20 +167,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -228,27 +222,6 @@ const SubSectionHeader = ({ english, marathi }) => (
 
 const UnoccupiedPropertyTaxExemptionForm = () => {
   const handleSubmit = async (values) => {
-    if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Owner Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.ownerMobile)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Owner Mobile Number.",
-      });
-      return;
-    }
-
-    if (!values.selfDeclarationAccepted) {
-      await Swal.fire({
-        text: "Please read and accept the self-declaration.",
-      });
-      return;
-    }
-
     console.log("Unoccupied Property Tax Exemption Application:", values);
 
     Swal.fire({
@@ -260,11 +233,13 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(unoccupiedPropertyTaxExemptionValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
       {({ values, setFieldValue, resetForm }) => (
         <Form className="w-full">
+          <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
               <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -294,7 +269,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={12}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -361,7 +336,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -392,7 +367,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="propertyNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -402,7 +377,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="waterNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -449,7 +424,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="electricityConsumerNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -469,7 +444,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="acknowledgementNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -534,7 +509,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={3}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -575,7 +550,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="upicNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -613,7 +588,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="carpetAreaMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
 
@@ -631,7 +606,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     },
                     {
                       en: `2. That the above-mentioned property will remain / has remained completely vacant and unoccupied from ${values.nonOccupancyFrom || "____"} to ${values.nonOccupancyTo || "____"}.`,
-                      mr: `२. उपरोक्त नमूद केलेली मालमत्ता दिनांक ${values.nonOccupancyFromMr || toMarathiDigits(values.nonOccupancyFrom) || "____"} ते दिनांक ${values.nonOccupancyToMr || toMarathiDigits(values.nonOccupancyTo) || "____"} या कालावधीत पूर्णतः रिक्त व वापराविना राहणार आहे / राहिली आहे.`,
+                      mr: `२. उपरोक्त नमूद केलेली मालमत्ता दिनांक ${values.nonOccupancyFromMr || values.nonOccupancyFrom || "____"} ते दिनांक ${values.nonOccupancyToMr || values.nonOccupancyTo || "____"} या कालावधीत पूर्णतः रिक्त व वापराविना राहणार आहे / राहिली आहे.`,
                     },
                     {
                       en: "3. That during the above-mentioned period, the property will not be / has not been occupied or used by me, my family members, tenants, licensees or any other person.",
@@ -728,7 +703,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -738,16 +713,17 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                     nameMr="declarationPropertyNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
 
                 {/* Declaration Checkbox */}
-                <div className="p-4">
+                <div className="p-4" data-field="selfDeclarationAccepted">
                   <div className="flex items-start gap-3 rounded-md border p-4">
                     <input
                       type="checkbox"
                       id="selfDeclarationAccepted"
+                      name="selfDeclarationAccepted"
                       checked={values.selfDeclarationAccepted}
                       onChange={(e) =>
                         setFieldValue(
@@ -772,6 +748,7 @@ const UnoccupiedPropertyTaxExemptionForm = () => {
                       </label>
                     </div>
                   </div>
+                  <FieldError name="selfDeclarationAccepted" />
                 </div>
               </section>
 

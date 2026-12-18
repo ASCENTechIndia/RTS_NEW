@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  plumberEmpanelmentValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,33 +26,7 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
 
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 /* ------------------------------------------------------------------ */
 /*  Option constants                                                   */
@@ -123,6 +107,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -132,7 +118,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -164,20 +155,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -214,7 +208,7 @@ const RadioPair = ({
   required = false,
 }) => (
   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={nameEn}>
       <Label className="font-medium">
         {enLabel} {required && <span className="text-red-500">*</span>}
       </Label>
@@ -231,6 +225,7 @@ const RadioPair = ({
           </label>
         ))}
       </div>
+      <FieldError name={nameEn} />
     </div>
 
     <div className="space-y-2">
@@ -269,76 +264,6 @@ const SectionHeader = ({ english, marathi }) => (
 /* ------------------------------------------------------------------ */
 const PlumberEmpanelmentForm = () => {
   const handleSubmit = async (values) => {
-    /* ---------- required fields ---------- */
-    const requiredFields = [
-      ["aadhaarOrMahaSarathi", "Please enter Aadhaar Number / MahaSarathi ID."],
-      ["applicantFullName", "Please enter Applicant's Full Name."],
-      ["gender", "Please select Gender."],
-      ["address", "Please enter Address."],
-      ["mobileNumber", "Please enter Mobile Number."],
-      ["technicalQualification", "Please enter Technical Qualification."],
-      ["aadhaarLinkedMobile", "Please enter Aadhaar-linked Mobile Number."],
-      ["otp", "Please enter OTP."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    /* ---------- numeric validations ---------- */
-    if (!/^\d{10}$/.test(values.mobileNumber)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Mobile Number.",
-      });
-      return;
-    }
-
-    if (
-      /^\d+$/.test(values.aadhaarOrMahaSarathi) &&
-      values.aadhaarOrMahaSarathi.length !== 12
-    ) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.aadhaarLinkedMobile)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Aadhaar-linked Mobile Number.",
-      });
-      return;
-    }
-
-    if (!/^\d{4,8}$/.test(values.otp)) {
-      await Swal.fire({
-        text: "Please enter valid OTP (4 to 8 digits).",
-      });
-      return;
-    }
-
-    /* ---------- optional email validation ---------- */
-    if (
-      String(values.email || "").trim() &&
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
-    ) {
-      await Swal.fire({
-        text: "Please enter valid Email ID.",
-      });
-      return;
-    }
-
-    /* ---------- acceptance checkbox ---------- */
-    if (!values.applicantAcceptance) {
-      await Swal.fire({
-        text: "Please read and accept the self-declaration.",
-      });
-      return;
-    }
-
     console.log("Plumber Empanelment Application:", values);
 
     Swal.fire({
@@ -350,11 +275,13 @@ const PlumberEmpanelmentForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(plumberEmpanelmentValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
       {({ values, setFieldValue, resetForm }) => (
         <Form className="w-full">
+          <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
               <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -386,7 +313,7 @@ const PlumberEmpanelmentForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={12}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -430,7 +357,7 @@ const PlumberEmpanelmentForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -508,7 +435,7 @@ const PlumberEmpanelmentForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -520,7 +447,7 @@ const PlumberEmpanelmentForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={8}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
@@ -577,40 +504,44 @@ const PlumberEmpanelmentForm = () => {
                   </div>
 
                   {/* Acceptance checkbox */}
-                  <div className="grid grid-cols-1 gap-3 border-b pb-4 md:grid-cols-2">
-                    <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={values.applicantAcceptance}
-                        onChange={(e) =>
-                          setFieldValue("applicantAcceptance", e.target.checked)
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <span>
-                        Applicant Acceptance{" "}
-                        <span className="text-red-500">*</span> — I / We have
-                        read and accepted the above declaration.
-                      </span>
-                    </label>
+                  <div className="border-b pb-4" data-field="applicantAcceptance">
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
+                        <input
+                          type="checkbox"
+                          name="applicantAcceptance"
+                          checked={values.applicantAcceptance}
+                          onChange={(e) =>
+                            setFieldValue("applicantAcceptance", e.target.checked)
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <span>
+                          Applicant Acceptance{" "}
+                          <span className="text-red-500">*</span> — I / We have
+                          read and accepted the above declaration.
+                        </span>
+                      </label>
 
-                    <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={values.applicantAcceptanceMr}
-                        onChange={(e) =>
-                          setFieldValue(
-                            "applicantAcceptanceMr",
-                            e.target.checked,
-                          )
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <span>
-                        अर्जदाराची संमती <span className="text-red-500">*</span>{" "}
-                        — मी / आम्ही वरील स्वयंघोषणापत्र वाचून स्वीकारले आहे.
-                      </span>
-                    </label>
+                      <label className="flex items-start gap-3 rounded-md border p-3 text-sm cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={values.applicantAcceptanceMr}
+                          onChange={(e) =>
+                            setFieldValue(
+                              "applicantAcceptanceMr",
+                              e.target.checked,
+                            )
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <span>
+                          अर्जदाराची संमती <span className="text-red-500">*</span>{" "}
+                          — मी / आम्ही वरील स्वयंघोषणापत्र वाचून स्वीकारले आहे.
+                        </span>
+                      </label>
+                    </div>
+                    <FieldError name="applicantAcceptance" />
                   </div>
 
                   <FieldPair

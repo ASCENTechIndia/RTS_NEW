@@ -1,7 +1,17 @@
 
 import React, { useEffect, useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+    roadCuttingValidationSchema,
+    transliterateToMarathi,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+    useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
     Card,
@@ -24,36 +34,6 @@ const DEVANAGARI_DIGITS = [
 
 const toMarathiDigits = (str = "") =>
     String(str).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
-
-const transliterateToMarathi = async (text) => {
-    if (!text.trim()) return "";
-
-    try {
-        const url =
-            "https://inputtools.google.com/request?" +
-            new URLSearchParams({
-                text,
-                itc: "mr-t-i0-und",
-                num: "1",
-                cp: "0",
-                cs: "1",
-                ie: "utf-8",
-                oe: "utf-8",
-                app: "demopage"
-            });
-
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (data[0] === "SUCCESS") {
-            return data[1][0][1][0];
-        }
-    } catch (error) {
-        console.error("Marathi transliteration failed:", error);
-    }
-
-    return null;
-};
 
 // -------------------- Initial Values --------------------
 
@@ -140,6 +120,8 @@ const FieldPair = ({
     placeholder = ""
 }) => {
     const Control = multiline ? Textarea : Input;
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
     const timerRef = useRef(null);
     const requestIdRef = useRef(0);
@@ -154,7 +136,12 @@ const FieldPair = ({
 
         setFieldValue(name, value);
 
-        if (translit === "none" || marathiEditedRef.current) return;
+        if (marathiEditedRef.current) return;
+
+        if (translit === "none") {
+            setFieldValue(nameMr, value);
+            return;
+        }
 
         if (translit === "digits") {
             setFieldValue(nameMr, toMarathiDigits(value));
@@ -196,13 +183,14 @@ const FieldPair = ({
     return (
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
             {/* English Field */}
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-nowrap">
                     {label}
                     {required && <span className="text-red-500"> *</span>}
                 </Label>
 
                 <Control
+                    name={name}
                     type={
                         multiline
                             ? undefined
@@ -215,8 +203,10 @@ const FieldPair = ({
                     maxLength={maxLength}
                     disabled={disabled}
                     onChange={handleEnglishChange}
-                    className={multiline ? "min-h-20 resize-y" : "w-full"}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
                 />
+                <FieldError name={name} />
             </div>
 
             {/* Marathi Field */}
@@ -272,7 +262,7 @@ const RadioPair = ({
     required = false
 }) => (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-        <div className="space-y-2">
+        <div className="space-y-2" data-field={name}>
             <Label className="font-medium whitespace-nowrap">
                 {label}
                 {required && <span className="text-red-500"> *</span>}
@@ -295,6 +285,7 @@ const RadioPair = ({
                     </label>
                 ))}
             </div>
+            <FieldError name={name} />
         </div>
 
         <div className="space-y-2">
@@ -348,7 +339,7 @@ const CheckboxGroupPair = ({
     return (
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
             {/* English */}
-            <div className="space-y-2">
+            <div className="space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-normal">
                     {label}
                     {required && <span className="text-red-500"> *</span>}
@@ -372,6 +363,7 @@ const CheckboxGroupPair = ({
                         </label>
                     ))}
                 </div>
+                <FieldError name={name} />
             </div>
 
             {/* Marathi */}
@@ -425,144 +417,6 @@ const DeclarationPair = ({ english, marathi, number }) => (
 const RoadCuttingPermissionForm = () => {
 
     const handleSubmit = async (values) => {
-        const requiredFields = [
-            ["ulbName", "Please enter ULB Name."],
-
-            // A. Applicant Details
-            ["aadhaarNumber", "Please enter Applicant Aadhaar Number."],
-            ["gender", "Please select Applicant Gender."],
-            ["applicantName", "Please enter Applicant Full Name."],
-            ["applicantMobile", "Please enter Applicant Mobile Number."],
-
-            // B. Company / Organization Details
-            ["companyName", "Please enter Company / Organization Name."],
-            ["companyContact", "Please enter Company / Organization Contact Number."],
-            ["companyEmail", "Please enter Company / Organization Email ID."],
-
-            // C. Excavation Details
-            ["excavationSite", "Please enter Excavation Site."],
-            ["originPoint", "Please enter Exact Origin Point."],
-            ["destinationPoint", "Please enter Exact Destination Point."],
-            ["excavationLength", "Please enter Excavation Length."],
-            ["excavationWidth", "Please enter Excavation Width."],
-            ["excavationDepth", "Please enter Excavation Depth."],
-            ["excavationMethod", "Please select Excavation Method."],
-
-            // D. Supervisor Details
-            ["supervisorName", "Please enter Site Supervisor / Engineer Name."],
-            ["supervisorContact", "Please enter Supervisor Contact Number."],
-
-            // E. Payment Details
-            ["paymentMode", "Please select Payment Mode."],
-            ["reinstatementAgency", "Please select Road Reinstatement Agency."],
-
-            // F. Work Period
-            ["workStartDate", "Please select Work Start Date."],
-            ["workEndDate", "Please select Work End Date."]
-        ];
-
-        for (const [field, message] of requiredFields) {
-            if (!String(values[field] || "").trim()) {
-                await Swal.fire({ text: message });
-                return;
-            }
-        }
-
-        // Aadhaar Validation
-        if (!/^\d{12}$/.test(values.aadhaarNumber)) {
-            await Swal.fire({
-                text: "Please enter valid 12 digit Aadhaar Number."
-            });
-            return;
-        }
-
-        // Mobile Validation
-        if (!/^\d{10}$/.test(values.applicantMobile)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit Applicant Mobile Number."
-            });
-            return;
-        }
-
-        // Company Contact Validation
-        if (!/^\d{10}$/.test(values.companyContact)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit Company Contact Number."
-            });
-            return;
-        }
-
-        // Email Validation
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (!emailRegex.test(values.companyEmail)) {
-            await Swal.fire({
-                text: "Please enter a valid Company / Organization Email ID."
-            });
-            return;
-        }
-
-        // Excavation Nature Validation
-        if (!values.excavationNature.length) {
-            await Swal.fire({
-                text: "Please select at least one Nature of Excavation."
-            });
-            return;
-        }
-
-        if (
-            values.excavationNature.includes("Other Similar Works") &&
-            !values.otherExcavationNature.trim()
-        ) {
-            await Swal.fire({
-                text: "Please specify Other Excavation Work."
-            });
-            return;
-        }
-
-        // Excavation Measurements Validation
-        const measurements = [
-            ["excavationLength", "Length"],
-            ["excavationWidth", "Width"],
-            ["excavationDepth", "Depth"]
-        ];
-
-        for (const [field, label] of measurements) {
-            if (
-                !Number.isFinite(Number(values[field])) ||
-                Number(values[field]) <= 0
-            ) {
-                await Swal.fire({
-                    text: `Please enter a valid Excavation ${label}.`
-                });
-                return;
-            }
-        }
-
-        // Supervisor Contact Validation
-        if (!/^\d{10}$/.test(values.supervisorContact)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit Supervisor Contact Number."
-            });
-            return;
-        }
-
-        // Work Period Validation
-        if (values.workEndDate < values.workStartDate) {
-            await Swal.fire({
-                text: "Work End Date must be after or equal to Work Start Date."
-            });
-            return;
-        }
-
-        // Declaration Validation
-        if (!values.applicantAcceptance) {
-            await Swal.fire({
-                text: "Please accept the Self-Declaration and Undertaking."
-            });
-            return;
-        }
-
         console.log("Road Cutting Permission Application:", values);
 
         await Swal.fire({
@@ -612,10 +466,12 @@ const RoadCuttingPermissionForm = () => {
     return (
         <Formik
             initialValues={initialValues}
+            validate={zodToFormikValidate(roadCuttingValidationSchema)}
             onSubmit={handleSubmit}
         >
             {({ values, setFieldValue, resetForm }) => (
                 <Form className="w-full">
+                    <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
                         {/* Main Heading */}
@@ -649,7 +505,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={12}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <RadioPair
@@ -697,7 +553,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
                                 </div>
                             </section>
@@ -729,7 +585,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -820,7 +676,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -832,7 +688,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -844,7 +700,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <RadioPair
@@ -907,7 +763,7 @@ const RoadCuttingPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
                                 </div>
                             </section>
@@ -1036,13 +892,14 @@ const RoadCuttingPermissionForm = () => {
                                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
                                             {/* Start Date English */}
-                                            <div className="space-y-2">
+                                            <div className="space-y-2" data-field="workStartDate">
                                                 <Label className="font-medium">
                                                     Work Period - From Date
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
 
                                                 <Input
+                                                    name="workStartDate"
                                                     type="date"
                                                     value={values.workStartDate}
                                                     onChange={(e) =>
@@ -1052,6 +909,7 @@ const RoadCuttingPermissionForm = () => {
                                                         )
                                                     }
                                                 />
+                                                <FieldError name="workStartDate" />
                                             </div>
 
                                             {/* Start Date Marathi */}
@@ -1074,13 +932,14 @@ const RoadCuttingPermissionForm = () => {
                                             </div>
 
                                             {/* End Date English */}
-                                            <div className="space-y-2">
+                                            <div className="space-y-2" data-field="workEndDate">
                                                 <Label className="font-medium">
                                                     Work Period - To Date
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
 
                                                 <Input
+                                                    name="workEndDate"
                                                     type="date"
                                                     value={values.workEndDate}
                                                     onChange={(e) =>
@@ -1090,6 +949,7 @@ const RoadCuttingPermissionForm = () => {
                                                         )
                                                     }
                                                 />
+                                                <FieldError name="workEndDate" />
                                             </div>
 
                                             {/* End Date Marathi */}
@@ -1114,57 +974,61 @@ const RoadCuttingPermissionForm = () => {
                                     </div>
 
                                     {/* Applicant Acceptance */}
-                                    <div className="grid grid-cols-1 gap-3 rounded-md border bg-white p-4 md:grid-cols-2">
+                                    <div className="rounded-md border bg-white p-4" data-field="applicantAcceptance">
+                                        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
 
-                                        <label className="flex items-start gap-3 text-sm">
-                                            <input
-                                                type="checkbox"
-                                                checked={values.applicantAcceptance}
-                                                onChange={(e) =>
-                                                    setFieldValue(
-                                                        "applicantAcceptance",
-                                                        e.target.checked
-                                                    )
-                                                }
-                                                className="mt-1 h-4 w-4 accent-blue-600"
-                                            />
+                                            <label className="flex items-start gap-3 text-sm">
+                                                <input
+                                                    type="checkbox"
+                                                    name="applicantAcceptance"
+                                                    checked={values.applicantAcceptance}
+                                                    onChange={(e) =>
+                                                        setFieldValue(
+                                                            "applicantAcceptance",
+                                                            e.target.checked
+                                                        )
+                                                    }
+                                                    className="mt-1 h-4 w-4 accent-blue-600"
+                                                />
 
-                                            <span>
-                                                <span className="font-medium">
-                                                    Applicant Acceptance
-                                                    <span className="text-red-500"> *</span>
+                                                <span>
+                                                    <span className="font-medium">
+                                                        Applicant Acceptance
+                                                        <span className="text-red-500"> *</span>
+                                                    </span>
+
+                                                    <span className="mt-1 block">
+                                                        I / We accept the above undertaking.
+                                                    </span>
                                                 </span>
+                                            </label>
 
-                                                <span className="mt-1 block">
-                                                    I / We accept the above undertaking.
+                                            <label className="flex items-start gap-3 text-sm">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={values.applicantAcceptance}
+                                                    onChange={(e) =>
+                                                        setFieldValue(
+                                                            "applicantAcceptance",
+                                                            e.target.checked
+                                                        )
+                                                    }
+                                                    className="mt-1 h-4 w-4 accent-blue-600"
+                                                />
+
+                                                <span>
+                                                    <span className="font-medium">
+                                                        अर्जदाराची संमती
+                                                        <span className="text-red-500"> *</span>
+                                                    </span>
+
+                                                    <span className="mt-1 block">
+                                                        मी / आम्ही वरील हमीपत्र स्वीकारले आहे.
+                                                    </span>
                                                 </span>
-                                            </span>
-                                        </label>
-
-                                        <label className="flex items-start gap-3 text-sm">
-                                            <input
-                                                type="checkbox"
-                                                checked={values.applicantAcceptance}
-                                                onChange={(e) =>
-                                                    setFieldValue(
-                                                        "applicantAcceptance",
-                                                        e.target.checked
-                                                    )
-                                                }
-                                                className="mt-1 h-4 w-4 accent-blue-600"
-                                            />
-
-                                            <span>
-                                                <span className="font-medium">
-                                                    अर्जदाराची संमती
-                                                    <span className="text-red-500"> *</span>
-                                                </span>
-
-                                                <span className="mt-1 block">
-                                                    मी / आम्ही वरील हमीपत्र स्वीकारले आहे.
-                                                </span>
-                                            </span>
-                                        </label>
+                                            </label>
+                                        </div>
+                                        <FieldError name="applicantAcceptance" />
                                     </div>
 
                                     {/* Date and Signature */}

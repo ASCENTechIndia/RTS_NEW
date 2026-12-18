@@ -1,7 +1,17 @@
 
 import React, { useEffect, useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+    propertyTaxExemptionValidationSchema,
+    transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+    useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
     Card,
@@ -25,35 +35,7 @@ const DEVANAGARI_DIGITS = [
 const toMarathiDigits = (str = "") =>
     String(str).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
 
-const transliterateToMarathi = async (text) => {
-    if (!text.trim()) return "";
-
-    try {
-        const url =
-            "https://inputtools.google.com/request?" +
-            new URLSearchParams({
-                text,
-                itc: "mr-t-i0-und",
-                num: "1",
-                cp: "0",
-                cs: "1",
-                ie: "utf-8",
-                oe: "utf-8",
-                app: "demopage"
-            });
-
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (data[0] === "SUCCESS") {
-            return data[1][0][1][0];
-        }
-    } catch (error) {
-        console.error("Marathi transliteration failed:", error);
-    }
-
-    return null;
-};
+// Marathi transliteration helper imported from @/validations/global.validation
 
 // -------------------- Initial Values --------------------
 
@@ -110,6 +92,8 @@ const FieldPair = ({
     placeholder = ""
 }) => {
     const Control = multiline ? Textarea : Input;
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
     const timerRef = useRef(null);
     const requestIdRef = useRef(0);
@@ -128,7 +112,12 @@ const FieldPair = ({
 
         setFieldValue(name, value);
 
-        if (translit === "none" || marathiEditedRef.current) return;
+        if (marathiEditedRef.current) return;
+
+        if (translit === "none") {
+            setFieldValue(nameMr, value);
+            return;
+        }
 
         if (translit === "digits") {
             setFieldValue(nameMr, toMarathiDigits(value));
@@ -171,13 +160,14 @@ const FieldPair = ({
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
             {/* English Field */}
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-nowrap">
                     {label}
                     {required && <span className="text-red-500"> *</span>}
                 </Label>
 
                 <Control
+                    name={name}
                     type={
                         multiline
                             ? undefined
@@ -190,8 +180,10 @@ const FieldPair = ({
                     maxLength={maxLength}
                     disabled={disabled}
                     onChange={handleEnglishChange}
-                    className={multiline ? "min-h-20 resize-y" : "w-full"}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
                 />
+                <FieldError name={name} />
             </div>
 
             {/* Marathi Field */}
@@ -248,7 +240,7 @@ const RadioPair = ({
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
         {/* English Radio */}
-        <div className="space-y-2">
+        <div className="space-y-2" data-field={name}>
             <Label className="font-medium whitespace-nowrap">
                 {label}
                 {required && <span className="text-red-500"> *</span>}
@@ -270,6 +262,7 @@ const RadioPair = ({
                     </label>
                 ))}
             </div>
+            <FieldError name={name} />
         </div>
 
         {/* Marathi Radio */}
@@ -330,6 +323,9 @@ const ExemptionReasonPair = ({
     values,
     setFieldValue
 }) => {
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError("exemptionReason");
+
     const handleReasonChange = (value) => {
         const selected = exemptionReasons.find(
             (item) => item.value === value
@@ -349,15 +345,17 @@ const ExemptionReasonPair = ({
             <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
                 {/* English Dropdown */}
-                <div className="min-w-0 space-y-2">
+                <div className="min-w-0 space-y-2" data-field="exemptionReason">
                     <Label className="font-medium">
-                        Reason for Exemption
+                        Reason for Exemption <span className="text-red-500">*</span>
                     </Label>
 
                     <select
+                        name="exemptionReason"
                         value={values.exemptionReason}
                         onChange={(e) => handleReasonChange(e.target.value)}
-                        className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm"
+                        onBlur={() => setFieldTouched("exemptionReason", true)}
+                        className={`flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm ${errorClass}`}
                     >
                         <option value="">Select Exemption Reason</option>
 
@@ -370,6 +368,7 @@ const ExemptionReasonPair = ({
                             </option>
                         ))}
                     </select>
+                    <FieldError name="exemptionReason" />
 
                     <div className="space-y-3 rounded-md border bg-white p-3 text-sm">
                         {exemptionReasons.map((item) => (
@@ -456,81 +455,6 @@ const ExemptionReasonPair = ({
 const PropertyTaxExemptionForm = () => {
 
     const handleSubmit = async (values) => {
-
-        const requiredFields = [
-            ["ownerAadhaar", "Please enter Owner Aadhaar Number."],
-            ["gender", "Please select Applicant Gender."],
-            ["ownerName", "Please enter Owner Full Name."],
-            ["mobile", "Please enter Owner Mobile Number."],
-            ["propertyNumber", "Please enter Property Number."],
-            ["waterConnectionNumber", "Please enter Water Connection Number."],
-            ["propertyAddress", "Please enter Property Address."],
-            ["propertyType", "Please enter Property Type / Construction Type."],
-            ["propertyUsage", "Please enter Property Usage Type."],
-            ["exemptionReason", "Please select Reason for Exemption."]
-        ];
-
-        for (const [field, message] of requiredFields) {
-            if (!String(values[field] || "").trim()) {
-                await Swal.fire({
-                    icon: "warning",
-                    text: message
-                });
-                return;
-            }
-        }
-
-        // Aadhaar Validation
-        if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-            await Swal.fire({
-                icon: "warning",
-                text: "Please enter valid 12 digit Aadhaar Number."
-            });
-            return;
-        }
-
-        // Mobile Validation
-        if (!/^\d{10}$/.test(values.mobile)) {
-            await Swal.fire({
-                icon: "warning",
-                text: "Please enter valid 10 digit Mobile Number."
-            });
-            return;
-        }
-
-        // Email Validation (Optional)
-        if (
-            values.email &&
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)
-        ) {
-            await Swal.fire({
-                icon: "warning",
-                text: "Please enter a valid Email ID."
-            });
-            return;
-        }
-
-        // Other Reason Validation
-        if (
-            values.exemptionReason === "OTHER" &&
-            !values.otherReason.trim()
-        ) {
-            await Swal.fire({
-                icon: "warning",
-                text: "Please specify Other Exemption Reason."
-            });
-            return;
-        }
-
-        // Declaration Validation
-        if (!values.declarationAccepted) {
-            await Swal.fire({
-                icon: "warning",
-                text: "Please accept the declaration and undertaking."
-            });
-            return;
-        }
-
         console.log("Property Tax Exemption Application:", values);
 
         await Swal.fire({
@@ -545,6 +469,7 @@ const PropertyTaxExemptionForm = () => {
     return (
         <Formik
             initialValues={initialValues}
+            validate={zodToFormikValidate(propertyTaxExemptionValidationSchema)}
             onSubmit={handleSubmit}
         >
             {({
@@ -554,6 +479,7 @@ const PropertyTaxExemptionForm = () => {
                 isSubmitting
             }) => (
                 <Form className="w-full">
+                    <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
                         {/* Main Heading */}
@@ -587,7 +513,7 @@ const PropertyTaxExemptionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={12}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 border-b py-3 md:grid-cols-2">
@@ -649,7 +575,7 @@ const PropertyTaxExemptionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -682,7 +608,7 @@ const PropertyTaxExemptionForm = () => {
                                         values={values}
                                         setFieldValue={setFieldValue}
                                         required
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -693,7 +619,7 @@ const PropertyTaxExemptionForm = () => {
                                         values={values}
                                         setFieldValue={setFieldValue}
                                         required
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -794,36 +720,40 @@ const PropertyTaxExemptionForm = () => {
                                     </div>
 
                                     {/* Applicant Acceptance */}
-                                    <div className="flex items-start gap-3 rounded-md border bg-white p-4">
-                                        <input
-                                            type="checkbox"
-                                            checked={values.declarationAccepted}
-                                            onChange={(e) =>
-                                                setFieldValue(
-                                                    "declarationAccepted",
-                                                    e.target.checked
-                                                )
-                                            }
-                                            className="mt-1 h-4 w-4"
-                                        />
+                                    <div className="rounded-md border bg-white p-4" data-field="declarationAccepted">
+                                        <div className="flex items-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                name="declarationAccepted"
+                                                checked={values.declarationAccepted}
+                                                onChange={(e) =>
+                                                    setFieldValue(
+                                                        "declarationAccepted",
+                                                        e.target.checked
+                                                    )
+                                                }
+                                                className="mt-1 h-4 w-4"
+                                            />
 
-                                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                                            <span>
-                                                Applicant Acceptance
-                                                <span className="text-red-500"> *</span>
-                                                <br />
-                                                I / We accept the declaration
-                                                and undertaking.
-                                            </span>
+                                            <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                                                <span>
+                                                    Applicant Acceptance
+                                                    <span className="text-red-500"> *</span>
+                                                    <br />
+                                                    I / We accept the declaration
+                                                    and undertaking.
+                                                </span>
 
-                                            <span>
-                                                अर्जदाराची संमती
-                                                <span className="text-red-500"> *</span>
-                                                <br />
-                                                मी / आम्ही स्वयंघोषणापत्र व
-                                                हमीपत्र स्वीकारले आहे.
-                                            </span>
+                                                <span>
+                                                    अर्जदाराची संमती
+                                                    <span className="text-red-500"> *</span>
+                                                    <br />
+                                                    मी / आम्ही स्वयंघोषणापत्र व
+                                                    हमीपत्र स्वीकारले आहे.
+                                                </span>
+                                            </div>
                                         </div>
+                                        <FieldError name="declarationAccepted" />
                                     </div>
 
                                     {/* Mandatory Note */}

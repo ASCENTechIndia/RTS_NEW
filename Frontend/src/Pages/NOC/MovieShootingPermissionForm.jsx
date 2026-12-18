@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  movieShootingValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,34 +22,6 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
-
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
 
 /* ------------------------------------------------------------------ */
 /*  Options for radio groups                                           */
@@ -159,6 +141,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -168,7 +152,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -200,20 +189,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -250,7 +242,7 @@ const RadioPair = ({
   required = false,
 }) => (
   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-    <div className="space-y-2">
+    <div className="space-y-2" data-field={nameEn}>
       <Label className="font-medium">
         {enLabel} {required && <span className="text-red-500">*</span>}
       </Label>
@@ -267,6 +259,7 @@ const RadioPair = ({
           </label>
         ))}
       </div>
+      <FieldError name={nameEn} />
     </div>
 
     <div className="space-y-2">
@@ -305,57 +298,6 @@ const SectionHeader = ({ english, marathi }) => (
 /* ------------------------------------------------------------------ */
 const MovieShootingPermissionForm = () => {
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      ["aadhaarOrMahaSarathi", "Please enter Aadhaar Number / MahaSarathi ID."],
-      ["gender", "Please select Gender."],
-      ["applicantName", "Please enter Producer / Applicant Name."],
-      ["mobileNumber", "Please enter Mobile Number."],
-      ["nocFromDate", "Please select NOC From Date."],
-      ["nocToDate", "Please select NOC To Date."],
-      ["shootingTimeFrom", "Please select Shooting Time From."],
-      ["shootingTimeTo", "Please select Shooting Time To."],
-      ["movieLanguage", "Please enter Language of Movie."],
-      ["shootingLocation", "Please enter Shooting Location."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    // Mobile: 10 digits
-    if (!/^\d{10}$/.test(values.mobileNumber)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Mobile Number.",
-      });
-      return;
-    }
-
-    // Aadhaar / MahaSarathi: if purely numeric, expect 12 digits
-    if (
-      /^\d+$/.test(values.aadhaarOrMahaSarathi) &&
-      values.aadhaarOrMahaSarathi.length !== 12
-    ) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Aadhaar Number.",
-      });
-      return;
-    }
-
-    // NOC date range check
-    if (
-      values.nocFromDate &&
-      values.nocToDate &&
-      values.nocToDate < values.nocFromDate
-    ) {
-      await Swal.fire({
-        text: "NOC To Date cannot be before NOC From Date.",
-      });
-      return;
-    }
-
     console.log("Movie Shooting Permission Application:", values);
 
     Swal.fire({
@@ -367,11 +309,13 @@ const MovieShootingPermissionForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(movieShootingValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
       {({ values, setFieldValue, resetForm }) => (
         <Form className="w-full">
+          <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
               <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -403,7 +347,7 @@ const MovieShootingPermissionForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={12}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <RadioPair
@@ -436,7 +380,7 @@ const MovieShootingPermissionForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair

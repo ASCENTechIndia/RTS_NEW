@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  transliterateToMarathi,
+  treeFellingValidationSchema,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -13,34 +23,6 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
-
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
 
 const initialValues = {
   // Application Details
@@ -92,6 +74,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -101,7 +85,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -133,20 +122,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -185,68 +177,6 @@ const SubSectionHeader = ({ english, marathi }) => (
 
 const TreeFellingBranchCuttingForm = () => {
   const handleSubmit = async (values) => {
-    const requiredFields = [
-      [
-        "applicantAadhaar",
-        "Please enter Applicant / Authorized Person's Aadhaar No. / MahaSarathi ID.",
-      ],
-      ["mobile", "Please enter Mobile Number."],
-      ["treeLocation", "Please enter Location of trees to be cut."],
-      ["treeType", "Please enter Type of trees to be cut."],
-      ["totalTrees", "Please enter Total number of trees on the property."],
-      ["treesToCut", "Please enter Number of trees to be cut / pruned."],
-      ["reasonForCutting", "Please enter Reason for felling / pruning."],
-    ];
-
-    for (const [field, message] of requiredFields) {
-      if (!String(values[field] || "").trim()) {
-        await Swal.fire({ text: message });
-        return;
-      }
-    }
-
-    if (!/^\d{12}$/.test(values.applicantAadhaar)) {
-      await Swal.fire({ text: "Please enter valid 12 digit Aadhaar Number." });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.mobile)) {
-      await Swal.fire({ text: "Please enter valid 10 digit Mobile Number." });
-      return;
-    }
-
-    const treeCount = parseInt(values.treesToCut, 10);
-    if (isNaN(treeCount) || treeCount < 1) {
-      await Swal.fire({
-        text: "Please enter a valid number of trees to be cut / pruned.",
-      });
-      return;
-    }
-
-    for (let i = 1; i <= treeCount; i++) {
-      const treeName = String(values[`treeName_${i}`] || "").trim();
-      if (!treeName) {
-        await Swal.fire({
-          text: `Please enter Name of Tree ${i} to be cut / pruned.`,
-        });
-        return;
-      }
-    }
-
-    if (!values.gpsPhotos || values.gpsPhotos.length === 0) {
-      await Swal.fire({
-        text: "Please upload GPS-tagged photographs of trees.",
-      });
-      return;
-    }
-
-    if (!values.termsAccepted) {
-      await Swal.fire({
-        text: "Please read and accept the terms, declaration and undertaking.",
-      });
-      return;
-    }
-
     console.log("Tree Felling / Branch Cutting Application:", values);
 
     Swal.fire({
@@ -258,6 +188,7 @@ const TreeFellingBranchCuttingForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(treeFellingValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
@@ -270,6 +201,7 @@ const TreeFellingBranchCuttingForm = () => {
 
         return (
           <Form className="w-full">
+            <FormValidationObserver />
             <Card className="w-full overflow-hidden">
               <CardHeader className="border-b bg-white">
                 <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -303,7 +235,7 @@ const TreeFellingBranchCuttingForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={12}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -315,7 +247,7 @@ const TreeFellingBranchCuttingForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={10}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -369,7 +301,7 @@ const TreeFellingBranchCuttingForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={5}
-                      translit="digits"
+                      translit="none"
                     />
 
                     <FieldPair
@@ -381,7 +313,7 @@ const TreeFellingBranchCuttingForm = () => {
                       setFieldValue={setFieldValue}
                       required
                       maxLength={4}
-                      translit="digits"
+                      translit="none"
                     />
 
                     {/* Dynamic Tree Names */}
@@ -421,12 +353,13 @@ const TreeFellingBranchCuttingForm = () => {
 
                     {/* GPS-tagged Photographs Upload */}
                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                      <div className="space-y-2">
+                      <div className="space-y-2" data-field="gpsPhotos">
                         <Label className="font-medium whitespace-nowrap">
                           GPS-tagged photographs of trees{" "}
                           <span className="text-red-500">*</span>
                         </Label>
                         <Input
+                          name="gpsPhotos"
                           type="file"
                           multiple
                           accept="image/*"
@@ -443,6 +376,7 @@ const TreeFellingBranchCuttingForm = () => {
                             {values.gpsPhotos.length} file(s) selected
                           </p>
                         )}
+                        <FieldError name="gpsPhotos" />
                       </div>
 
                       <div className="space-y-2 whitespace-nowrap">
@@ -588,15 +522,15 @@ const TreeFellingBranchCuttingForm = () => {
                     <p className="rounded-md bg-gray-50 p-3 text-sm leading-7">
                       मी, अर्जदार / संस्थेचा अधिकृत प्रतिनिधी, आधार क्रमांक{" "}
                       <span className="font-semibold">
-                        {values.applicantAadhaarMr || "__________"}
+                        {values.applicantAadhaarMr || values.applicantAadhaar || "__________"}
                       </span>{" "}
                       (ऑनलाइन प्रणालीद्वारे प्राप्त), मोबाईल क्रमांक{" "}
                       <span className="font-semibold">
-                        {values.mobileMr || "__________"}
+                        {values.mobileMr || values.mobile || "__________"}
                       </span>
                       , ई-मेल{" "}
                       <span className="font-semibold">
-                        {values.emailMr || "__________"}
+                        {values.emailMr || values.email || "__________"}
                       </span>
                       , याद्वारे घोषित करतो / करते की, वृक्षतोड / वृक्षछाटणी
                       परवानगीसाठी लागू सुरक्षा अनामत रक्कम भरण्यास मी सहमत आहे.
@@ -670,34 +604,38 @@ const TreeFellingBranchCuttingForm = () => {
                     ))}
 
                     {/* Acceptance Checkbox */}
-                    <div className="flex items-start gap-3 rounded-md border p-4">
-                      <input
-                        type="checkbox"
-                        id="termsAccepted"
-                        checked={values.termsAccepted}
-                        onChange={(e) =>
-                          setFieldValue("termsAccepted", e.target.checked)
-                        }
-                        className="mt-1 h-4 w-4"
-                      />
-                      <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                        <label
-                          htmlFor="termsAccepted"
-                          className="cursor-pointer"
-                        >
-                          Applicant Acceptance{" "}
-                          <span className="text-red-500">*</span> : I have read
-                          and accepted the terms, declaration and undertaking.
-                        </label>
-                        <label
-                          htmlFor="termsAccepted"
-                          className="cursor-pointer"
-                        >
-                          अर्जदाराची संमती{" "}
-                          <span className="text-red-500">*</span> : मी अटी व
-                          शर्ती, घोषणापत्र व हमीपत्र वाचून स्वीकारले आहे.
-                        </label>
+                    <div className="rounded-md border p-4" data-field="termsAccepted">
+                      <div className="flex items-start gap-3">
+                        <input
+                          type="checkbox"
+                          id="termsAccepted"
+                          name="termsAccepted"
+                          checked={values.termsAccepted}
+                          onChange={(e) =>
+                            setFieldValue("termsAccepted", e.target.checked)
+                          }
+                          className="mt-1 h-4 w-4"
+                        />
+                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                          <label
+                            htmlFor="termsAccepted"
+                            className="cursor-pointer"
+                          >
+                            Applicant Acceptance{" "}
+                            <span className="text-red-500">*</span> : I have read
+                            and accepted the terms, declaration and undertaking.
+                          </label>
+                          <label
+                            htmlFor="termsAccepted"
+                            className="cursor-pointer"
+                          >
+                            अर्जदाराची संमती{" "}
+                            <span className="text-red-500">*</span> : मी अटी व
+                            शर्ती, घोषणापत्र व हमीपत्र वाचून स्वीकारले आहे.
+                          </label>
+                        </div>
                       </div>
+                      <FieldError name="termsAccepted" />
                     </div>
 
                     {/* Footer Note */}

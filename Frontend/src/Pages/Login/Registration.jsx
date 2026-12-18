@@ -16,6 +16,14 @@ import GetIPAddress from "@/utils/ipHelper";
 import config from "@/utils/config";
 import { DatePicker } from "@/components/ui/calendar";
 import { CalendarCheckIcon } from "@/components/ui/calendar-check";
+import {
+    registrationValidationSchema,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+} from "@/components/validation/FormValidationHelpers";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
 
@@ -46,71 +54,6 @@ const Registration = () => {
     };
 
     const handleSubmit = async (values) => {
-        if (!values.name.trim()) {
-            await Swal.fire({
-                text: "Please enter name",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!values.email.trim()) {
-            await Swal.fire({
-                text: "Please enter email",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-            await Swal.fire({
-                text: "Please enter valid email",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!/^\d{10}$/.test(values.mobile)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit mobile number",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!values.dob) {
-            await Swal.fire({
-                text: "Please select date of birth",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-
-        if (values.dob > new Date()) {
-            await Swal.fire({
-                text: "Date of birth cannot be greater than today's date",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!values.password) {
-            await Swal.fire({
-                text: "Please enter password",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (!values.confirmPassword) {
-            await Swal.fire({
-                text: "Please enter confirm password",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-        if (values.password !== values.confirmPassword) {
-            await Swal.fire({
-                text: "Password and confirm password do not match",
-                confirmButtonText: "OK"
-            });
-            return;
-        }
-
         setLoading(true);
 
         Swal.fire({
@@ -192,10 +135,15 @@ const Registration = () => {
                         {/* <p className="mt-1 text-sm text-gray-500">New User Registration</p> */}
                     </div>
 
-                    <Formik initialValues={{ name: "", email: "", mobile: "", dob: null, password: "", confirmPassword: "" }} onSubmit={handleSubmit}>
-                        {({ values, handleChange, setFieldValue }) => (
+                    <Formik
+                        initialValues={{ name: "", email: "", mobile: "", dob: null, password: "", confirmPassword: "" }}
+                        validate={zodToFormikValidate(registrationValidationSchema)}
+                        onSubmit={handleSubmit}
+                    >
+                        {({ values, errors, touched, handleChange, handleBlur, setFieldValue }) => (
                             <Form className="space-y-4">
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }}>
+                                <FormValidationObserver />
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 }} data-field="name">
                                     <div className="flex items-center gap-2">
                                         <UserIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Name" required className="sm:w-52" />
@@ -208,14 +156,16 @@ const Registration = () => {
                                                 const value = e.target.value.replace(/[^a-zA-Z\s]/g, "");
                                                 setFieldValue("name", value);
                                             }}
+                                            onBlur={handleBlur}
                                             placeholder="Enter name"
                                             autoComplete="name"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
+                                            className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.name && errors.name ? "border-red-500" : ""}`}
                                         />
                                     </div>
+                                    <FieldError name="name" className="sm:pl-60" />
                                 </motion.div>
 
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }}>
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 }} data-field="email">
                                     <div className="flex items-center gap-2">
                                         <Mail size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Email" required className="sm:w-52" />
@@ -231,14 +181,16 @@ const Registration = () => {
                                                 const sanitizedValue = parts.length > 2 ? `${parts[0]}@${parts.slice(1).join("")}` : value;
                                                 setFieldValue("email", sanitizedValue);
                                             }}
+                                            onBlur={handleBlur}
                                             placeholder="Enter email"
                                             autoComplete="email"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
+                                            className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.email && errors.email ? "border-red-500" : ""}`}
                                         />
                                     </div>
+                                    <FieldError name="email" className="sm:pl-60" />
                                 </motion.div>
 
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }} data-field="mobile">
                                     <div className="flex items-center gap-2">
                                         <ShieldCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Mobile No" required className="sm:w-52" />
@@ -254,14 +206,16 @@ const Registration = () => {
                                                 const value = e.target.value.replace(/\D/g, "");
                                                 setFieldValue("mobile", value);
                                             }}
+                                            onBlur={handleBlur}
                                             placeholder="Enter mobile number"
                                             autoComplete="tel"
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
+                                            className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.mobile && errors.mobile ? "border-red-500" : ""}`}
                                         />
                                     </div>
+                                    <FieldError name="mobile" className="sm:pl-60" />
                                 </motion.div>
 
-                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 }}>
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 }} data-field="dob">
                                     <div className="flex items-center gap-2">
                                         <CalendarCheckIcon size={19} className="shrink-0 text-[#0E6E8C]" />
                                         <Label text="Date of Birth" required className="sm:w-52" />
@@ -269,42 +223,50 @@ const Registration = () => {
                                         <DatePicker
                                             value={values.dob}
                                             onChange={(date) => setFieldValue("dob", date)}
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 "
+                                            className={`h-11 rounded-xl border-gray-300 bg-gray-50 ${touched.dob && errors.dob ? "border-red-500" : ""}`}
                                         />
                                     </div>
+                                    <FieldError name="dob" className="sm:pl-60" />
                                 </motion.div>
 
-                                <motion.div className="flex items-center gap-2 w-full" initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }}
-                                >
-                                    <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
-                                    <Label text="Password" required className="sm:w-52" />
-                                    <span>:</span>
-                                    <Input
-                                        id="password"
-                                        name="password"
-                                        type="password"
-                                        value={values.password}
-                                        onChange={handleChange}
-                                        placeholder="Enter password"
-                                        autoComplete="new-password"
-                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
-                                    />
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3 }} data-field="password">
+                                    <div className="flex items-center gap-2 w-full">
+                                        <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
+                                        <Label text="Password" required className="sm:w-52" />
+                                        <span>:</span>
+                                        <Input
+                                            id="password"
+                                            name="password"
+                                            type="password"
+                                            value={values.password}
+                                            onChange={handleChange}
+                                            onBlur={handleBlur}
+                                            placeholder="Enter password"
+                                            autoComplete="new-password"
+                                            className={`border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.password && errors.password ? "border-red-500" : ""}`}
+                                        />
+                                    </div>
+                                    <FieldError name="password" className="sm:pl-60" />
                                 </motion.div>
 
-                                <motion.div className="flex gap-2 items-center" initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35 }}>
-                                    <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
-                                    <Label text="Confirm Password" required className="sm:w-52" />
-                                    <span>:</span>
-                                    <Input
-                                        id="confirmPassword"
-                                        name="confirmPassword"
-                                        type="password"
-                                        value={values.confirmPassword}
-                                        onChange={handleChange}
-                                        placeholder="Confirm password"
-                                        autoComplete="new-password"
-                                        className=" border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
-                                    />
+                                <motion.div initial={{ opacity: 0, x: 15 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.35 }} data-field="confirmPassword">
+                                    <div className="flex gap-2 items-center">
+                                        <LockIcon size={19} className="shrink-0 text-[#0E6E8C]" />
+                                        <Label text="Confirm Password" required className="sm:w-52" />
+                                        <span>:</span>
+                                        <Input
+                                            id="confirmPassword"
+                                            name="confirmPassword"
+                                            type="password"
+                                            value={values.confirmPassword}
+                                            onChange={handleChange}
+                                            onBlur={handleBlur}
+                                            placeholder="Confirm password"
+                                            autoComplete="new-password"
+                                            className={`border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.confirmPassword && errors.confirmPassword ? "border-red-500" : ""}`}
+                                        />
+                                    </div>
+                                    <FieldError name="confirmPassword" className="sm:pl-60" />
                                 </motion.div>
 
                                 <div className="flex justify-center gap-2 pt-2">

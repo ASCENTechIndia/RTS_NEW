@@ -1,6 +1,16 @@
 import React, { useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+  storageLicenseValidationSchema,
+  transliterateToMarathi,
+  zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+  FieldError,
+  FormValidationObserver,
+  useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -13,34 +23,6 @@ const DEVANAGARI_DIGITS = ["०", "१", "२", "३", "४", "५", "६", "७
 
 const toMarathiDigits = (str) =>
   String(str || "").replace(/\d/g, (d) => DEVANAGARI_DIGITS[d]);
-
-const transliterateToMarathi = async (text) => {
-  if (!text.trim()) return "";
-  try {
-    const url =
-      "https://inputtools.google.com/request?" +
-      new URLSearchParams({
-        text,
-        itc: "mr-t-i0-und",
-        num: "1",
-        cp: "0",
-        cs: "1",
-        ie: "utf-8",
-        oe: "utf-8",
-        app: "demopage",
-      });
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if (data[0] === "SUCCESS") {
-      return data[1][0][1][0];
-    }
-  } catch (err) {
-    console.error("Transliteration failed:", err);
-  }
-  return null;
-};
 
 const initialValues = {
   // Application Details
@@ -103,6 +85,8 @@ const FieldPair = ({
   translit = "text", // "text" | "digits" | "none"
 }) => {
   const Control = multiline ? Textarea : Input;
+  const { setFieldTouched } = useFormikContext();
+  const { errorClass } = useFieldError(name);
 
   const timerRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -112,7 +96,12 @@ const FieldPair = ({
     const value = e.target.value;
     setFieldValue(name, value);
 
-    if (translit === "none" || marathiEditedRef.current) return;
+    if (marathiEditedRef.current) return;
+
+    if (translit === "none") {
+      setFieldValue(nameMr, value);
+      return;
+    }
 
     if (translit === "digits") {
       setFieldValue(nameMr, toMarathiDigits(value));
@@ -144,20 +133,23 @@ const FieldPair = ({
   return (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
       {/* English Field */}
-      <div className="space-y-2">
+      <div className="space-y-2" data-field={name}>
         <Label className="font-medium whitespace-nowrap">
           {label} {required && <span className="text-red-500">*</span>}
         </Label>
 
         <Control
+          name={name}
           type={multiline ? undefined : type}
           value={values[name] || ""}
           placeholder={placeholder || `Enter ${label}`}
           maxLength={maxLength}
           disabled={disabled}
           onChange={handleEnglishChange}
-          className={multiline ? "min-h-20 resize-y" : "w-full"}
+          onBlur={() => setFieldTouched(name, true)}
+          className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
         />
+        <FieldError name={name} />
       </div>
 
       {/* Marathi Field */}
@@ -189,61 +181,6 @@ const SectionHeader = ({ english, marathi }) => (
 
 const StorageLicenseForm = () => {
   const handleSubmit = async (values) => {
-    if (!String(values.ownerAadhaar || "").trim()) {
-      await Swal.fire({
-        text: "Please enter Aadhaar Number / MahaSarathi ID of Business Owner.",
-      });
-      return;
-    }
-
-    if (!/^\d{12}$/.test(values.ownerAadhaar)) {
-      await Swal.fire({
-        text: "Please enter valid 12 digit Aadhaar Number.",
-      });
-      return;
-    }
-
-    if (!values.gender) {
-      await Swal.fire({ text: "Please select Gender." });
-      return;
-    }
-
-    if (!String(values.applicantName || "").trim()) {
-      await Swal.fire({
-        text: "Please enter Name of Applicant / Authorized Person.",
-      });
-      return;
-    }
-
-    if (!/^\d{10}$/.test(values.mobile)) {
-      await Swal.fire({
-        text: "Please enter valid 10 digit Mobile Number.",
-      });
-      return;
-    }
-
-    if (!values.storageItemType) {
-      await Swal.fire({ text: "Please select Storage Item Type." });
-      return;
-    }
-
-    if (
-      values.storageItemType === "Other" &&
-      !String(values.storageItemOtherType || "").trim()
-    ) {
-      await Swal.fire({
-        text: "Please specify the Other Storage Item Type.",
-      });
-      return;
-    }
-
-    if (!values.declarationAccepted) {
-      await Swal.fire({
-        text: "Please accept the declaration / undertaking.",
-      });
-      return;
-    }
-
     console.log("Storage License Application:", values);
 
     Swal.fire({
@@ -255,11 +192,13 @@ const StorageLicenseForm = () => {
   return (
     <Formik
       initialValues={initialValues}
+      validate={zodToFormikValidate(storageLicenseValidationSchema)}
       onSubmit={handleSubmit}
       enableReinitialize
     >
       {({ values, setFieldValue, resetForm }) => (
         <Form className="w-full">
+          <FormValidationObserver />
           <Card className="w-full overflow-hidden">
             <CardHeader className="border-b bg-white">
               <CardTitle className="text-center text-lg font-bold text-[#083c76]">
@@ -289,12 +228,12 @@ const StorageLicenseForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={12}
-                    translit="digits"
+                    translit="none"
                   />
 
                   {/* Gender */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="gender">
                       <Label className="font-medium">
                         Gender <span className="text-red-500">*</span>
                       </Label>
@@ -314,6 +253,7 @@ const StorageLicenseForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="gender" />
                     </div>
 
                     <div className="space-y-2">
@@ -362,7 +302,7 @@ const StorageLicenseForm = () => {
                     setFieldValue={setFieldValue}
                     required
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -372,7 +312,7 @@ const StorageLicenseForm = () => {
                     nameMr="storageLicenseNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -392,7 +332,7 @@ const StorageLicenseForm = () => {
                     nameMr="propertyTaxNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
-                    translit="digits"
+                    translit="none"
                   />
 
                   <FieldPair
@@ -412,7 +352,7 @@ const StorageLicenseForm = () => {
                     values={values}
                     setFieldValue={setFieldValue}
                     maxLength={10}
-                    translit="digits"
+                    translit="none"
                   />
                 </div>
               </section>
@@ -427,7 +367,7 @@ const StorageLicenseForm = () => {
                 <div className="px-4 bg-gray-50">
                   {/* Storage Item Type */}
                   <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                    <div className="space-y-2">
+                    <div className="space-y-2" data-field="storageItemType">
                       <Label className="font-medium">
                         Storage Item Type{" "}
                         <span className="text-red-500">*</span>
@@ -454,6 +394,7 @@ const StorageLicenseForm = () => {
                           </label>
                         ))}
                       </div>
+                      <FieldError name="storageItemType" />
                     </div>
 
                     <div className="space-y-2">
@@ -515,6 +456,7 @@ const StorageLicenseForm = () => {
                     nameMr="storageQuantityMr"
                     values={values}
                     setFieldValue={setFieldValue}
+                    translit="none"
                   />
                 </div>
               </section>
@@ -556,11 +498,12 @@ const StorageLicenseForm = () => {
                   />
                 </div>
 
-                <div className="p-4">
+                <div className="p-4" data-field="declarationAccepted">
                   <div className="flex items-start gap-3 rounded-md border p-4">
                     <input
                       type="checkbox"
                       id="declarationAccepted"
+                      name="declarationAccepted"
                       checked={values.declarationAccepted}
                       onChange={(e) =>
                         setFieldValue("declarationAccepted", e.target.checked)
@@ -584,6 +527,7 @@ const StorageLicenseForm = () => {
                       </label>
                     </div>
                   </div>
+                  <FieldError name="declarationAccepted" />
                 </div>
               </section>
 

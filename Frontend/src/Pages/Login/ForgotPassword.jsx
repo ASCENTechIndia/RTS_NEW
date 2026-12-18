@@ -11,6 +11,17 @@ import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "@/comp
 import { PhoneIcon } from "@/components/icons/phone";
 import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { ShieldCheckIcon } from "@/components/icons/shield-check";
+import {
+    forgotPasswordMobileValidationSchema,
+    forgotPasswordOtpValidationSchema,
+    forgotPasswordResetValidationSchema,
+    validateSchema,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+} from "@/components/validation/FormValidationHelpers";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
 
@@ -115,16 +126,6 @@ const ForgotPassword = () => {
 
         const mobileNumber = values.mobile.trim();
 
-        if (!mobileNumber) {
-            setError("Please enter mobile number");
-            return;
-        }
-
-        if (!/^\d{10}$/.test(mobileNumber)) {
-            setError("Please enter a valid 10 digit mobile number");
-            return;
-        }
-
         if (!ulbId) {
             setError("ULB information not found");
             return;
@@ -175,12 +176,15 @@ const ForgotPassword = () => {
     const handleVerifyOtp = async () => {
         setError("");
 
-        if (otp.length !== 4) {
-            const message = "Please enter complete OTP";
-            setError(message);
+        const check = validateSchema(forgotPasswordOtpValidationSchema, { otp });
+        if (!check.isValid) {
+            setError(check.firstMessage);
 
             await Swal.fire({
-                text: message,
+                icon: "warning",
+                title: "Validation Error",
+                text: check.firstMessage,
+                confirmButtonColor: "#0E6E8C",
                 confirmButtonText: "OK"
             });
 
@@ -241,21 +245,6 @@ const ForgotPassword = () => {
 
     const handleSubmitPassword = async (values) => {
         setError("");
-
-        if (!values.password) {
-            setError("Please enter password");
-            return;
-        }
-
-        if (!values.confirmPassword) {
-            setError("Please enter confirm password");
-            return;
-        }
-
-        if (values.password !== values.confirmPassword) {
-            setError("Confirm password doesn't match");
-            return;
-        }
 
         setLoading(true);
 
@@ -332,13 +321,19 @@ const ForgotPassword = () => {
                     </div>
 
                     {!forgotDetails ? (
-                        <Formik initialValues={{ mobile: "" }} onSubmit={handleGetOtp}>
-                            {({ values, handleChange }) => (
+                        <Formik
+                            initialValues={{ mobile: "" }}
+                            validate={zodToFormikValidate(forgotPasswordMobileValidationSchema)}
+                            onSubmit={handleGetOtp}
+                        >
+                            {({ values, errors, touched, handleChange, handleBlur }) => (
                                 <Form className="space-y-5" autoComplete="off">
+                                    <FormValidationObserver />
                                     <motion.div
                                         initial={{ opacity: 0, x: 15 }}
                                         animate={{ opacity: 1, x: 0 }}
                                         transition={{ delay: 0.1 }}
+                                        data-field="mobile"
                                     >
                                         <Label text="Mobile Number" required className="min-w-fit"/>
 
@@ -372,6 +367,7 @@ const ForgotPassword = () => {
 
                                                     setMobile(value);
                                                 }}
+                                                onBlur={handleBlur}
                                                 placeholder="Enter mobile number"
                                                 autoComplete="off"
                                                 onCopy={(e) =>
@@ -380,9 +376,10 @@ const ForgotPassword = () => {
                                                 onPaste={(e) =>
                                                     e.preventDefault()
                                                 }
-                                                className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
+                                                className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.mobile && errors.mobile ? "border-red-500" : ""}`}
                                             />
                                         </div>
+                                        <FieldError name="mobile" />
                                     </motion.div>
 
                                     {!otpSent && (
@@ -528,10 +525,12 @@ const ForgotPassword = () => {
                                 password: "",
                                 confirmPassword: ""
                             }}
+                            validate={zodToFormikValidate(forgotPasswordResetValidationSchema)}
                             onSubmit={handleSubmitPassword}
                         >
-                            {({ values, setFieldValue }) => (
+                            {({ values, errors, touched, handleBlur, setFieldValue }) => (
                                 <Form className="space-y-5" autoComplete="off">
+                                    <FormValidationObserver />
                                     <div>
                                         <Label text="Mobile Number" required />
                                         <Input
@@ -541,9 +540,10 @@ const ForgotPassword = () => {
                                         />
                                     </div>
 
-                                    <div>
+                                    <div data-field="password">
                                         <Label text="New Password" required />
                                         <Input
+                                            name="password"
                                             type="password"
                                             value={values.password}
                                             placeholder="Enter new password"
@@ -553,17 +553,20 @@ const ForgotPassword = () => {
                                                     e.target.value
                                                 )
                                             }
-                                            className="mt-2 h-11 rounded-xl"
+                                            onBlur={handleBlur}
+                                            className={`mt-2 h-11 rounded-xl ${touched.password && errors.password ? "border-red-500" : ""}`}
                                         />
+                                        <FieldError name="password" />
                                     </div>
 
-                                    <div>
+                                    <div data-field="confirmPassword">
                                         <Label
                                             text="Confirm Password"
                                             required
                                             className="sm:min-w-full"
                                         />
                                         <Input
+                                            name="confirmPassword"
                                             type="password"
                                             value={
                                                 values.confirmPassword
@@ -575,8 +578,10 @@ const ForgotPassword = () => {
                                                     e.target.value
                                                 )
                                             }
-                                            className="mt-2 h-11 rounded-xl"
+                                            onBlur={handleBlur}
+                                            className={`mt-2 h-11 rounded-xl ${touched.confirmPassword && errors.confirmPassword ? "border-red-500" : ""}`}
                                         />
+                                        <FieldError name="confirmPassword" />
                                     </div>
 
                                     <Button

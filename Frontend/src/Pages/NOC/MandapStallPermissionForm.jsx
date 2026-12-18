@@ -1,7 +1,17 @@
 
 import React, { useEffect, useRef } from "react";
-import { Formik, Form } from "formik";
+import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import {
+    mandapStallValidationSchema,
+    transliterateToMarathi,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+    useFieldError,
+} from "@/components/validation/FormValidationHelpers";
 
 import {
     Card,
@@ -24,36 +34,6 @@ const DEVANAGARI_DIGITS = [
 
 const toMarathiDigits = (str = "") =>
     String(str).replace(/\d/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
-
-const transliterateToMarathi = async (text) => {
-    if (!text.trim()) return "";
-
-    try {
-        const url =
-            "https://inputtools.google.com/request?" +
-            new URLSearchParams({
-                text,
-                itc: "mr-t-i0-und",
-                num: "1",
-                cp: "0",
-                cs: "1",
-                ie: "utf-8",
-                oe: "utf-8",
-                app: "demopage"
-            });
-
-        const response = await fetch(url);
-        const data = await response.json();
-
-        if (data[0] === "SUCCESS") {
-            return data[1][0][1][0];
-        }
-    } catch (error) {
-        console.error("Marathi transliteration failed:", error);
-    }
-
-    return null;
-};
 
 // -------------------- Initial Values --------------------
 
@@ -124,6 +104,8 @@ const FieldPair = ({
     step
 }) => {
     const Control = multiline ? Textarea : Input;
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
     const timerRef = useRef(null);
     const requestIdRef = useRef(0);
@@ -138,7 +120,12 @@ const FieldPair = ({
 
         setFieldValue(name, value);
 
-        if (translit === "none" || marathiEditedRef.current) return;
+        if (marathiEditedRef.current) return;
+
+        if (translit === "none") {
+            setFieldValue(nameMr, value);
+            return;
+        }
 
         if (translit === "digits") {
             setFieldValue(nameMr, toMarathiDigits(value));
@@ -178,13 +165,14 @@ const FieldPair = ({
         <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
             {/* English */}
-            <div className="min-w-0 space-y-2">
+            <div className="min-w-0 space-y-2" data-field={name}>
                 <Label className="font-medium whitespace-nowrap">
                     {label}
                     {required && <span className="text-red-500"> *</span>}
                 </Label>
 
                 <Control
+                    name={name}
                     type={multiline ? undefined : type}
                     step={step}
                     value={values[name] || ""}
@@ -192,8 +180,10 @@ const FieldPair = ({
                     maxLength={maxLength}
                     disabled={disabled}
                     onChange={handleEnglishChange}
-                    className={multiline ? "min-h-20 resize-y" : "w-full"}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`${multiline ? "min-h-20 resize-y" : "w-full"} ${errorClass}`}
                 />
+                <FieldError name={name} />
             </div>
 
             {/* Marathi */}
@@ -239,7 +229,7 @@ const RadioPair = ({
 }) => (
     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
-        <div className="space-y-2">
+        <div className="space-y-2" data-field={name}>
             <Label className="font-medium whitespace-nowrap">
                 {label}
                 {required && <span className="text-red-500"> *</span>}
@@ -261,6 +251,7 @@ const RadioPair = ({
                     </label>
                 ))}
             </div>
+            <FieldError name={name} />
         </div>
 
         <div className="space-y-2">
@@ -299,184 +290,64 @@ const SelectPair = ({
     setFieldValue,
     options,
     required = false
-}) => (
-    <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
+}) => {
+    const { setFieldTouched } = useFormikContext();
+    const { errorClass } = useFieldError(name);
 
-        <div className="space-y-2">
-            <Label className="font-medium whitespace-nowrap">
-                {label}
-                {required && <span className="text-red-500"> *</span>}
-            </Label>
+    return (
+        <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
 
-            <select
-                value={values[name]}
-                onChange={(e) => setFieldValue(name, e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-                <option value="">Select {label}</option>
-                {options.map((item) => (
-                    <option key={item.value} value={item.value}>
-                        {item.en}
-                    </option>
-                ))}
-            </select>
+            <div className="space-y-2" data-field={name}>
+                <Label className="font-medium whitespace-nowrap">
+                    {label}
+                    {required && <span className="text-red-500"> *</span>}
+                </Label>
+
+                <select
+                    name={name}
+                    value={values[name]}
+                    onChange={(e) => setFieldValue(name, e.target.value)}
+                    onBlur={() => setFieldTouched(name, true)}
+                    className={`h-10 w-full rounded-md border border-input bg-background px-3 text-sm ${errorClass}`}
+                >
+                    <option value="">Select {label}</option>
+                    {options.map((item) => (
+                        <option key={item.value} value={item.value}>
+                            {item.en}
+                        </option>
+                    ))}
+                </select>
+                <FieldError name={name} />
+            </div>
+
+            <div className="space-y-2">
+                <Label className="font-medium whitespace-nowrap">
+                    {marathiLabel}
+                    {required && <span className="text-red-500"> *</span>}
+                </Label>
+
+                <select
+                    value={values[name]}
+                    onChange={(e) => setFieldValue(name, e.target.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                    <option value="">निवडा</option>
+                    {options.map((item) => (
+                        <option key={item.value} value={item.value}>
+                            {item.mr}
+                        </option>
+                    ))}
+                </select>
+            </div>
         </div>
-
-        <div className="space-y-2">
-            <Label className="font-medium whitespace-nowrap">
-                {marathiLabel}
-                {required && <span className="text-red-500"> *</span>}
-            </Label>
-
-            <select
-                value={values[name]}
-                onChange={(e) => setFieldValue(name, e.target.value)}
-                className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-                <option value="">निवडा</option>
-                {options.map((item) => (
-                    <option key={item.value} value={item.value}>
-                        {item.mr}
-                    </option>
-                ))}
-            </select>
-        </div>
-    </div>
-);
+    );
+};
 
 // -------------------- Main Component --------------------
 
 const MandapStallPermissionForm = () => {
 
     const handleSubmit = async (values) => {
-        const requiredFields = [
-            ["identificationType", "Please select Identification Type."],
-            ["applicantId", "Please enter Aadhaar Number / MahaSarathi ID."],
-            ["gender", "Please select Gender."],
-            ["applicantName", "Please enter Applicant Full Name."],
-            ["mobile", "Please enter Mobile Number."],
-            ["mandapAddress", "Please enter Mandap / Stall Address."],
-            ["googleMapsLink", "Please enter Google Maps Location Link."],
-            ["purpose", "Please select Purpose."],
-            ["length", "Please enter Length."],
-            ["width", "Please enter Width."],
-            ["height", "Please enter Height."],
-            ["startDate", "Please select Start Date."],
-            ["endDate", "Please select End Date."],
-            ["onRoad", "Please select whether Mandap / Stall is on Road."],
-            ["roadDigging", "Please select whether Road Digging is Required."],
-            ["flammableMaterials", "Please select whether Flammable Materials / Explosives will be stored."]
-        ];
-
-        for (const [field, message] of requiredFields) {
-            if (!String(values[field] || "").trim()) {
-                await Swal.fire({ text: message });
-                return;
-            }
-        }
-
-        if (
-            values.identificationType === "AADHAAR" &&
-            !/^\d{12}$/.test(values.applicantId)
-        ) {
-            await Swal.fire({
-                text: "Please enter valid 12 digit Aadhaar Number."
-            });
-            return;
-        }
-
-        if (!/^\d{10}$/.test(values.mobile)) {
-            await Swal.fire({
-                text: "Please enter valid 10 digit Mobile Number."
-            });
-            return;
-        }
-
-        if (
-            values.purpose === "OTHER" &&
-            !values.otherPurpose.trim()
-        ) {
-            await Swal.fire({
-                text: "Please enter Other Purpose."
-            });
-            return;
-        }
-
-        if (
-            Number(values.length) <= 0 ||
-            Number(values.width) <= 0 ||
-            Number(values.height) <= 0
-        ) {
-            await Swal.fire({
-                text: "Mandap / Stall dimensions must be greater than zero."
-            });
-            return;
-        }
-
-        if (
-            values.onRoad === "YES" &&
-            !values.roadOccupiedPercentage.trim()
-        ) {
-            await Swal.fire({
-                text: "Please enter Road Width Occupied Percentage."
-            });
-            return;
-        }
-
-        if (
-            values.onRoad === "YES" &&
-            (
-                Number(values.roadOccupiedPercentage) <= 0 ||
-                Number(values.roadOccupiedPercentage) > 100
-            )
-        ) {
-            await Swal.fire({
-                text: "Road occupation percentage must be between 1 and 100."
-            });
-            return;
-        }
-
-        if (
-            values.roadDigging === "YES" &&
-            !values.roadDiggingArea.trim()
-        ) {
-            await Swal.fire({
-                text: "Please enter Road Digging Area."
-            });
-            return;
-        }
-
-        if (
-            values.roadDigging === "YES" &&
-            Number(values.roadDiggingArea) <= 0
-        ) {
-            await Swal.fire({
-                text: "Road Digging Area must be greater than zero."
-            });
-            return;
-        }
-
-        if (values.endDate < values.startDate) {
-            await Swal.fire({
-                text: "End Date cannot be earlier than Start Date."
-            });
-            return;
-        }
-
-        if (!values.fireNoc) {
-            await Swal.fire({
-                text: "Please select Fire NOC status."
-            });
-            return;
-        }
-
-        if (!values.declarationAccepted) {
-            await Swal.fire({
-                text: "Please accept the undertaking."
-            });
-            return;
-        }
-
         console.log("Mandap / Stall Permission Application:", values);
 
         await Swal.fire({
@@ -488,10 +359,12 @@ const MandapStallPermissionForm = () => {
     return (
         <Formik
             initialValues={initialValues}
+            validate={zodToFormikValidate(mandapStallValidationSchema)}
             onSubmit={handleSubmit}
         >
             {({ values, setFieldValue, resetForm }) => (
                 <Form className="w-full">
+                    <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
 
                         {/* Main Heading */}
@@ -551,7 +424,7 @@ const MandapStallPermissionForm = () => {
                                                 ? 12
                                                 : undefined
                                         }
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <RadioPair
@@ -599,7 +472,7 @@ const MandapStallPermissionForm = () => {
                                         setFieldValue={setFieldValue}
                                         required
                                         maxLength={10}
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <FieldPair
@@ -704,9 +577,10 @@ const MandapStallPermissionForm = () => {
                                             </Label>
 
                                             <div className="grid grid-cols-3 gap-2">
-                                                <div>
+                                                <div data-field="length">
                                                     <Label className="text-xs">Length</Label>
                                                     <Input
+                                                        name="length"
                                                         type="number"
                                                         min="0"
                                                         step="any"
@@ -716,11 +590,13 @@ const MandapStallPermissionForm = () => {
                                                             setFieldValue("length", e.target.value)
                                                         }
                                                     />
+                                                    <FieldError name="length" />
                                                 </div>
 
-                                                <div>
+                                                <div data-field="width">
                                                     <Label className="text-xs">Width</Label>
                                                     <Input
+                                                        name="width"
                                                         type="number"
                                                         min="0"
                                                         step="any"
@@ -730,11 +606,13 @@ const MandapStallPermissionForm = () => {
                                                             setFieldValue("width", e.target.value)
                                                         }
                                                     />
+                                                    <FieldError name="width" />
                                                 </div>
 
-                                                <div>
+                                                <div data-field="height">
                                                     <Label className="text-xs">Height</Label>
                                                     <Input
+                                                        name="height"
                                                         type="number"
                                                         min="0"
                                                         step="any"
@@ -744,6 +622,7 @@ const MandapStallPermissionForm = () => {
                                                             setFieldValue("height", e.target.value)
                                                         }
                                                     />
+                                                    <FieldError name="height" />
                                                 </div>
                                             </div>
                                         </div>
@@ -808,22 +687,24 @@ const MandapStallPermissionForm = () => {
                                         values={values}
                                         setFieldValue={setFieldValue}
                                         type="number"
-                                        translit="digits"
+                                        translit="none"
                                     />
 
                                     <div className="grid grid-cols-1 gap-3 border-b py-4 md:grid-cols-2">
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="startDate">
                                             <Label className="font-medium">
                                                 Start Date
                                                 <span className="text-red-500"> *</span>
                                             </Label>
                                             <Input
+                                                name="startDate"
                                                 type="date"
                                                 value={values.startDate}
                                                 onChange={(e) =>
                                                     setFieldValue("startDate", e.target.value)
                                                 }
                                             />
+                                            <FieldError name="startDate" />
                                         </div>
 
                                         <div className="space-y-2">
@@ -840,12 +721,13 @@ const MandapStallPermissionForm = () => {
                                             />
                                         </div>
 
-                                        <div className="space-y-2">
+                                        <div className="space-y-2" data-field="endDate">
                                             <Label className="font-medium">
                                                 End Date
                                                 <span className="text-red-500"> *</span>
                                             </Label>
                                             <Input
+                                                name="endDate"
                                                 type="date"
                                                 min={values.startDate || undefined}
                                                 value={values.endDate}
@@ -853,6 +735,7 @@ const MandapStallPermissionForm = () => {
                                                     setFieldValue("endDate", e.target.value)
                                                 }
                                             />
+                                            <FieldError name="endDate" />
                                         </div>
 
                                         <div className="space-y-2">
@@ -905,7 +788,7 @@ const MandapStallPermissionForm = () => {
                                             setFieldValue={setFieldValue}
                                             required
                                             type="number"
-                                            translit="digits"
+                                            translit="none"
                                         />
                                     )}
 
@@ -932,7 +815,7 @@ const MandapStallPermissionForm = () => {
                                             setFieldValue={setFieldValue}
                                             required
                                             type="number"
-                                            translit="digits"
+                                            translit="none"
                                         />
                                     )}
 
@@ -1042,30 +925,34 @@ const MandapStallPermissionForm = () => {
                                         </div>
                                     ))}
 
-                                    <div className="flex items-start gap-3 rounded-md border bg-white p-4">
-                                        <input
-                                            type="checkbox"
-                                            checked={values.declarationAccepted}
-                                            onChange={(e) =>
-                                                setFieldValue(
-                                                    "declarationAccepted",
-                                                    e.target.checked
-                                                )
-                                            }
-                                            className="mt-1 h-4 w-4"
-                                        />
+                                    <div className="rounded-md border bg-white p-4" data-field="declarationAccepted">
+                                        <div className="flex items-start gap-3">
+                                            <input
+                                                type="checkbox"
+                                                name="declarationAccepted"
+                                                checked={values.declarationAccepted}
+                                                onChange={(e) =>
+                                                    setFieldValue(
+                                                        "declarationAccepted",
+                                                        e.target.checked
+                                                    )
+                                                }
+                                                className="mt-1 h-4 w-4"
+                                            />
 
-                                        <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
-                                            <span>
-                                                Applicant Acceptance: I / We have read and accepted the above undertaking.
-                                                <span className="text-red-500"> *</span>
-                                            </span>
+                                            <div className="grid flex-1 grid-cols-1 gap-2 text-sm md:grid-cols-2">
+                                                <span>
+                                                    Applicant Acceptance: I / We have read and accepted the above undertaking.
+                                                    <span className="text-red-500"> *</span>
+                                                </span>
 
-                                            <span>
-                                                अर्जदाराची संमती: वरील हमीपत्र मी / आम्ही वाचून स्वीकारले आहे.
-                                                <span className="text-red-500"> *</span>
-                                            </span>
+                                                <span>
+                                                    अर्जदाराची संमती: वरील हमीपत्र मी / आम्ही वाचून स्वीकारले आहे.
+                                                    <span className="text-red-500"> *</span>
+                                                </span>
+                                            </div>
                                         </div>
+                                        <FieldError name="declarationAccepted" />
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

@@ -11,6 +11,16 @@ import { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from "@/comp
 import { PhoneIcon } from "@/components/icons/phone";
 import { RefreshCWIcon } from "@/components/icons/refresh-cw";
 import { ShieldCheckIcon } from "@/components/icons/shield-check";
+import {
+    otpLoginMobileValidationSchema,
+    otpLoginVerifyValidationSchema,
+    validateSchema,
+    zodToFormikValidate,
+} from "@/validations/global.validation";
+import {
+    FieldError,
+    FormValidationObserver,
+} from "@/components/validation/FormValidationHelpers";
 import { useAuth } from "@/context/AuthContext";
 
 const OTPLogin = () => {
@@ -92,14 +102,6 @@ const OTPLogin = () => {
 
         const mobileNumber = values.mobile.trim();
 
-        if (!mobileNumber) {
-            setError("Please enter mobile number");
-            return;
-        }
-        if (!/^\d{10}$/.test(mobileNumber)) {
-            setError("Please enter a valid 10 digit mobile number");
-            return;
-        }
         if (!ulbId) {
             setError("ULB information not found");
             return;
@@ -193,26 +195,16 @@ const OTPLogin = () => {
     const handleVerifyOtp = async () => {
         setError("");
 
-        if (otp.length !== 4) {
-            const message = "Please enter complete OTP";
-            setError(message);
-
+        const check = validateSchema(otpLoginVerifyValidationSchema, { mobile, otp });
+        if (!check.isValid) {
+            setError(check.firstMessage);
             await Swal.fire({
-                text: message,
+                icon: "warning",
+                title: "Validation Error",
+                text: check.firstMessage,
+                confirmButtonColor: "#0E6E8C",
                 confirmButtonText: "OK"
             });
-
-            return;
-        }
-
-        if (!/^\d{10}$/.test(mobile)) {
-            const message = "Please enter a valid 10 digit mobile number";
-            setError(message);
-            await Swal.fire({
-                text: message,
-                confirmButtonText: "OK"
-            });
-
             return;
         }
 
@@ -288,13 +280,19 @@ const OTPLogin = () => {
                 </div>
 
                 <div className="z-10 w-full p-5 lg:w-[65%]">
-                    <Formik initialValues={{ mobile: "" }} onSubmit={handleGetOtp}>
-                        {({ values, handleChange, setFieldValue }) => (
+                    <Formik
+                        initialValues={{ mobile: "" }}
+                        validate={zodToFormikValidate(otpLoginMobileValidationSchema)}
+                        onSubmit={handleGetOtp}
+                    >
+                        {({ values, errors, touched, handleChange, handleBlur, setFieldValue }) => (
                             <Form className="space-y-5" autoComplete="off">
+                                <FormValidationObserver />
                                 <motion.div
                                     initial={{ opacity: 0, x: 15 }}
                                     animate={{ opacity: 1, x: 0 }}
                                     transition={{ delay: 0.1 }}
+                                    data-field="mobile"
                                 >
                                     <Label text="Mobile Number" required className="min-w-fit"/>
 
@@ -313,13 +311,15 @@ const OTPLogin = () => {
                                                 handleChange({ target: { name: "mobile", value } });
                                                 setMobile(value);
                                             }}
+                                            onBlur={handleBlur}
                                             placeholder="Enter mobile number"
                                             autoComplete="off"
                                             onCopy={(e) => e.preventDefault()}
                                             onPaste={(e) => e.preventDefault()}
-                                            className="h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C]"
+                                            className={`h-11 rounded-xl border-gray-300 bg-gray-50 focus-visible:border-[#0E6E8C] focus-visible:ring-[#0E6E8C] ${touched.mobile && errors.mobile ? "border-red-500" : ""}`}
                                         />
                                     </div>
+                                    <FieldError name="mobile" />
                                 </motion.div>
 
                                 {!otpSent && (
