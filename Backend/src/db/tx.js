@@ -1,7 +1,7 @@
+const oracledb = require("oracledb");
+const { getConnectionTMC } = require("../config/db");
 
-import { getConnectionTMC } from "../config/db.js";
-
-export async function withTxTMC(fn) {
+async function withTxTMC(fn) {
   let connection;
 
   try {
@@ -12,23 +12,22 @@ export async function withTxTMC(fn) {
     await connection.commit();
 
     return result;
-  } catch (error) {
+
+  } catch (err) {
     if (connection) {
       try {
         await connection.rollback();
-      } catch (rollbackError) {
-        console.error("Transaction rollback failed:", rollbackError);
-      }
+      } catch (_) {}
     }
+    throw err;
 
-    throw error;
   } finally {
     if (connection) {
       try {
         await connection.close();
-      } catch (closeError) {
-        console.error("Transaction connection close failed:", closeError);
-      }
+      } catch (_) {}
     }
   }
 }
+
+module.exports = {withTxTMC};

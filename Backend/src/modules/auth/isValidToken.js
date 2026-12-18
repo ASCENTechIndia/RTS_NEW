@@ -1,7 +1,6 @@
-
-import oracledb from "oracledb";
-import getConnection from "../../config/db.js";
-// import logger from "../../libs/logger.js";
+const oracledb = require("oracledb");
+const getConnection = require("../../config/db");
+// const logger = require("../../libs/logger");
 
 async function isValidToken(req, res) {
   const tokenno =
@@ -11,7 +10,16 @@ async function isValidToken(req, res) {
   let connection;
 
   try {
+    // logger.info({
+    //   message: "VALIDATE TOKEN START",
+    //   hasToken: !!tokenno,
+    //   tokenLength: tokenno?.length,
+    //   tokenPreview: tokenno?.substring(0, 30),
+    // });
+
     connection = await getConnection();
+
+    // logger.info("Oracle connection established");
 
     const binds = {
       in_mode: 2,
@@ -44,6 +52,11 @@ async function isValidToken(req, res) {
       },
     };
 
+    // logger.info({
+    //   message: "Calling Procedure",
+    //   tokenLength: tokenno?.length,
+    // });
+
     const result = await connection.execute(
       `BEGIN
          admins.aoma_singlelogintoken_ins(
@@ -64,11 +77,22 @@ async function isValidToken(req, res) {
       binds
     );
 
+    // logger.info({
+    //   message: "Oracle Procedure Response",
+    //   outBinds: result.outBinds,
+    // });
+
     return res.status(200).json({
       success: true,
       outBinds: result.outBinds,
     });
   } catch (err) {
+    // logger.error({
+    //   message: "isValidToken Error",
+    //   error: err.message,
+    //   stack: err.stack,
+    // });
+
     return res.status(500).json({
       success: false,
       message: err.message,
@@ -77,11 +101,16 @@ async function isValidToken(req, res) {
     if (connection) {
       try {
         await connection.close();
+
+        // logger.info("Oracle connection closed");
       } catch (err) {
-        // Ignore connection close error
+        // logger.error({
+        //   message: "Error closing Oracle connection",
+        //   error: err.message,
+        // });
       }
     }
   }
 }
 
-export default isValidToken;
+module.exports = isValidToken;

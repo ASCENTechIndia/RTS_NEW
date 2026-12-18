@@ -1,39 +1,36 @@
+// src/app.js
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const cookieParser = require("cookie-parser");
+const { NODE_ENV } = require("./config/env");
+const errorMiddleware = require("./middlewares/error.middleware");
+const { rateLimitMiddleware } = require("./middlewares/rateLimit.middleware");
+const requestLogger = require("./middlewares/requestLogger.middleware");
+const authRoutes = require("./modules/auth/auth.routes");
+const adminRoutes = require("./modules/admin/admin.routes");
+const healthRoutes = require("./routes/health.routes");
+const path = require("path");
 
-import express from "express";
-import cors from "cors";
-import helmet from "helmet";
-import morgan from "morgan";
-import cookieParser from "cookie-parser";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { NODE_ENV } from "./config/env.js";
-import errorMiddleware from "./middlewares/error.middleware.js";
-import { rateLimitMiddleware } from "./middlewares/rateLimit.middleware.js";
-import requestLogger from "./middlewares/requestLogger.middleware.js";
-
-import authRoutes from "./modules/auth/auth.routes.js";
-import adminRoutes from "./modules/admin/admin.routes.js";
-import healthRoutes from "./routes/health.routes.js";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const app = express();
 
-// Trust proxy
+// trust proxy (important for rate-limit & IP)
 app.set("trust proxy", 1);
 
-// Allowed frontend origins
+// security & parsing
+// app.use(cors({ origin: NODE_ENV === "production" ? ["https://yourdomain.com"] : "*", credentials: true }));
 const allowedOrigins = [
-  "https://rts.nagarkaryavalinewuat.com",
-  "http://localhost:5173",
-];
+  "https://rts.nagarkaryavalinewuat.com", 
 
-// Security & parsing
+  "http://localhost:5173"];
+
+
+
 app.use(
   cors({
-    origin: (origin, callback) => {
+    origin: function (origin, callback) {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
@@ -49,30 +46,37 @@ app.use(requestLogger);
 app.use(cookieParser());
 app.use(helmet({ contentSecurityPolicy: false }));
 
-// Logging
+// logging
 if (NODE_ENV !== "production") {
   app.use(morgan("dev"));
 }
 
-// Static PDF files
 app.use("/pdf", express.static(path.join(__dirname, "../public/pdf")));
 
-// Health routes
+// health first (no rate limit)
 app.use("/api", healthRoutes);
 
-// Global rate limiter
+// global limiter
 app.use(rateLimitMiddleware());
 
-// Root
-app.get("/", (req, res) => {
-  res.send("API Running ✅");
-});
+// root
+app.get("/", (req, res) => res.send("API Running ✅"));
 
-// API routes
+// routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
 
-// Error handler (must remain last)
+
+// Property
+app.use("/api/FrmAssessmentCerti", require("./modules/Property/FrmAssessmentCerti/FrmAssessmentCerti.routes"));
+app.use("/api/FrmPropertyTransfer", require("./modules/Property/FrmPropertyTransfer/FrmPropertyTransfer.routes"));
+app.use("/api/FrmRebateTax", require("./modules/Property/FrmRebateTax/FrmRebateTax.routes"));
+app.use("/api/FrmNoDuesCerti", require("./modules/Property/FrmNoDuesCerti/FrmNoDuesCerti.routes"));
+app.use("/api/FrmNewTaxAssesment", require("./modules/Property/FrmNewTaxAssesment/FrmNewTaxAssesment.route"));
+app.use("/api/FrmPropertyAppel", require("./modules/Property/FrmPropertyAppel/FrmPropertyAppel.route"));
+app.use("/api/FrmAfterTransactionTMC", require("./modules/Property/FrmAfterTransactionTMC/FrmAfterTransactionTMC.routes"))
+
+
 app.use(errorMiddleware);
 
-export default app;
+module.exports = app;

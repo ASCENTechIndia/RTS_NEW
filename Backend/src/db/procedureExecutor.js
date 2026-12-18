@@ -1,8 +1,8 @@
+const oracledb = require("oracledb");
+const {  getConnectionTMC } = require("../config/db");
 
-import oracledb from "oracledb";
-import { getConnectionTMC } from "../config/db.js";
 
-export async function executeProcedureTMC({ sql, binds = {} }) {
+async function executeProcedureTMC({ sql, binds = {} }) {
   let connection;
 
   try {
@@ -10,8 +10,9 @@ export async function executeProcedureTMC({ sql, binds = {} }) {
 
     const start = Date.now();
 
+    // const result = await connection.execute(sql, binds);
     const result = await connection.execute(sql, binds, {
-      autoCommit: true,
+      autoCommit: true
     });
 
     const duration = Date.now() - start;
@@ -21,14 +22,14 @@ export async function executeProcedureTMC({ sql, binds = {} }) {
       outBinds: result.outBinds || {},
       executionTimeMs: duration,
     };
-  } catch (error) {
+  } catch (err) {
     return {
       success: false,
-      error: error.message,
+      error: err.message,
     };
   } finally {
-    if (connection) {
-      await connection.close();
-    }
+    if (connection) await connection.close();
   }
 }
+
+module.exports = {  executeProcedureTMC};

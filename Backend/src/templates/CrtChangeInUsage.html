@@ -3,9 +3,13 @@
   <head>
     <meta charset="UTF-8" />
 
-    <title>मालकी हक्कात बदल</title>
+    <title>वापरात बदल</title>
 
     <style>
+      /* =====================================================
+           A4 PAGE
+           ===================================================== */
+
       @page {
         size: A4;
         margin: 0;
@@ -19,10 +23,8 @@
       body {
         margin: 0;
         padding: 0;
-
         width: 210mm;
         height: 297mm;
-
         background: #ffffff;
       }
 
@@ -30,25 +32,24 @@
         font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", Arial, sans-serif;
 
         color: #000000;
-
         font-size: 13px;
       }
 
       /* =====================================================
-           A4 PAGE
+           MAIN PAGE BORDER
            ===================================================== */
 
       .page {
-        position: relative;
-
         width: 210mm;
         height: 297mm;
 
+        position: relative;
+
         padding: 5mm 6mm 5mm 6mm;
 
-        background: #ffffff;
+        border: 1.2px solid #000000;
 
-        border: 1px solid #000000;
+        background: #ffffff;
 
         overflow: hidden;
       }
@@ -57,24 +58,22 @@
            HEADER
            ===================================================== */
 
-      .header {
-        position: relative;
-
+      .report-header {
         width: 100%;
         height: 31mm;
+
+        position: relative;
 
         border-bottom: 1px solid #000000;
       }
 
-      /* -----------------------------------------------------
-           TMC LOGO
-           ----------------------------------------------------- */
+      /* TMC LOGO */
 
-      .tmc-logo {
+      .left-logo {
         position: absolute;
 
         left: 5mm;
-        top: 1mm;
+        top: 2mm;
 
         width: 25mm;
         height: 25mm;
@@ -82,15 +81,13 @@
         object-fit: contain;
       }
 
-      /* -----------------------------------------------------
-           AAPLE SARKAR LOGO
-           ----------------------------------------------------- */
+      /* AAPLE SARKAR LOGO */
 
-      .aaple-logo {
+      .right-logo {
         position: absolute;
 
         right: 4mm;
-        top: 1mm;
+        top: 2mm;
 
         width: 28mm;
         height: 25mm;
@@ -98,11 +95,9 @@
         object-fit: contain;
       }
 
-      /* -----------------------------------------------------
-           HEADER TEXT
-           ----------------------------------------------------- */
+      /* HEADER TEXT */
 
-      .header-center {
+      .header-text {
         position: absolute;
 
         left: 31mm;
@@ -112,7 +107,7 @@
 
         text-align: center;
 
-        line-height: 1.2;
+        line-height: 1.25;
       }
 
       .corporation-name {
@@ -120,17 +115,18 @@
 
         font-weight: 700;
 
-        margin: 0 0 1.5mm 0;
+        margin-top: 0;
+        margin-bottom: 1.5mm;
 
         white-space: nowrap;
       }
 
       .act-name {
-        font-size: 14.5px;
+        font-size: 15px;
 
         font-weight: 700;
 
-        margin: 0 0 1mm 0;
+        margin-bottom: 1mm;
 
         white-space: nowrap;
       }
@@ -139,12 +135,10 @@
         font-size: 14px;
 
         font-weight: 700;
-
-        margin: 0;
       }
 
       /* =====================================================
-           OUT NO / DATE
+           REFERENCE / DATE
            ===================================================== */
 
       .reference-row {
@@ -152,9 +146,9 @@
 
         display: table;
 
-        height: 8mm;
+        margin-top: 4mm;
 
-        margin-top: 1mm;
+        min-height: 7mm;
 
         font-size: 12px;
       }
@@ -164,8 +158,6 @@
         display: table-cell;
 
         width: 50%;
-
-        vertical-align: top;
       }
 
       .reference-left {
@@ -184,7 +176,7 @@
            TITLE
            ===================================================== */
 
-      .title {
+      .certificate-title {
         width: 100%;
 
         text-align: center;
@@ -193,9 +185,9 @@
 
         font-weight: 700;
 
-        margin-top: 5mm;
+        margin-top: 1mm;
 
-        margin-bottom: 10mm;
+        margin-bottom: 7mm;
       }
 
       /* =====================================================
@@ -207,13 +199,13 @@
 
         padding-left: 2mm;
 
-        min-height: 51mm;
+        min-height: 52mm;
       }
 
-      .to {
+      .to-label {
         font-size: 13px;
 
-        margin-bottom: 2.5mm;
+        margin-bottom: 3mm;
       }
 
       .applicant-table {
@@ -225,21 +217,21 @@
       }
 
       .applicant-table td {
+        padding-top: 1mm;
+        padding-bottom: 1mm;
+
         vertical-align: top;
 
         font-size: 13px;
-
-        line-height: 1.35;
-
-        padding-top: 0.9mm;
-        padding-bottom: 0.9mm;
       }
 
       .applicant-label {
-        width: 34mm;
+        width: 35mm;
+
+        font-weight: 500;
       }
 
-      .applicant-colon {
+      .colon-cell {
         width: 7mm;
 
         text-align: center;
@@ -249,34 +241,28 @@
         width: auto;
 
         padding-left: 1mm;
+
+        font-weight: 400;
       }
 
       /* =====================================================
            SUBJECT / REFERENCE
            ===================================================== */
 
-      .subject-section {
-        width: 125mm;
-
-        margin-left: 43mm;
-
-        margin-top: 6mm;
-      }
-
       .subject-row {
-        display: table;
-
         width: 100%;
 
-        margin-bottom: 1.5mm;
+        display: table;
 
-        line-height: 1.35;
+        margin-top: 2mm;
+
+        line-height: 1.5;
       }
 
       .subject-label {
         display: table-cell;
 
-        width: 16mm;
+        width: 22mm;
 
         font-size: 13px;
       }
@@ -292,16 +278,31 @@
       .subject-value {
         display: table-cell;
 
-        padding-left: 1mm;
-
         font-size: 13px;
+
+        padding-left: 1mm;
+      }
+
+      /* =====================================================
+           DOTTED SEPARATOR
+           Matches Crystal Report section separation
+           ===================================================== */
+
+      .section-separator {
+        width: 100%;
+
+        border-top: 1px dashed #555555;
+
+        margin-top: 1mm;
+
+        margin-bottom: 5mm;
       }
 
       /* =====================================================
            MAIN DETAILS
            ===================================================== */
 
-      .details-section {
+      .main-section {
         width: 100%;
 
         padding-left: 2mm;
@@ -315,10 +316,6 @@
         margin-bottom: 6mm;
       }
 
-      /* =====================================================
-           DETAILS TABLE
-           ===================================================== */
-
       .details-table {
         width: 100%;
 
@@ -330,29 +327,31 @@
       .details-table td {
         vertical-align: top;
 
+        padding-top: 1.1mm;
+        padding-bottom: 1.1mm;
+
         font-size: 13px;
 
-        line-height: 1.35;
-
-        padding-top: 1.05mm;
-        padding-bottom: 1.05mm;
+        line-height: 1.4;
       }
 
-      .detail-label {
-        width: 82mm;
+      .details-label {
+        width: 72mm;
 
-        padding-left: 14mm;
+        padding-left: 12mm;
 
         font-weight: 600;
+
+        white-space: nowrap;
       }
 
-      .detail-colon {
-        width: 7mm;
+      .details-colon {
+        width: 8mm;
 
         text-align: center;
       }
 
-      .detail-value {
+      .details-value {
         width: auto;
 
         padding-left: 1mm;
@@ -364,12 +363,12 @@
            SIGNATURE
            ===================================================== */
 
-      .signature {
+      .signature-section {
         position: absolute;
 
         right: 12mm;
 
-        bottom: 35mm;
+        bottom: 37mm;
 
         width: 62mm;
 
@@ -380,6 +379,14 @@
         line-height: 1.7;
       }
 
+      .signature-space {
+        height: 8mm;
+      }
+
+      .signature-name {
+        font-weight: 500;
+      }
+
       /* =====================================================
            FOOTER NOTE
            ===================================================== */
@@ -388,12 +395,11 @@
         position: absolute;
 
         left: 10mm;
-
         right: 10mm;
 
-        bottom: 7mm;
+        bottom: 8mm;
 
-        font-size: 10.5px;
+        font-size: 10px;
 
         line-height: 1.55;
 
@@ -422,8 +428,6 @@
           width: 210mm;
           height: 297mm;
 
-          border: 1px solid #000;
-
           page-break-after: always;
         }
       }
@@ -432,18 +436,16 @@
 
   <body>
     <div class="page">
-      <!-- =====================================================
-         HEADER
-         ===================================================== -->
+      <!-- =================================================
+             REPORT HEADER
+             ================================================= -->
 
-      <div class="header">
+      <div class="report-header">
         {{#if ULBLOGO}}
-
-        <img src="{{ULBLOGO}}" class="tmc-logo" alt="TMC Logo" />
-
+        <img class="left-logo" src="{{ULBLOGO}}" alt="TMC Logo" />
         {{/if}}
 
-        <div class="header-center">
+        <div class="header-text">
           <div class="corporation-name">{{CORPORATIONNAME}}</div>
 
           <div class="act-name">महाराष्ट्र लोकसेवा हक्क अधिनियम, २०१५ अन्वये</div>
@@ -452,15 +454,13 @@
         </div>
 
         {{#if APLESEVA_LOGO}}
-
-        <img src="{{APLESEVA_LOGO}}" class="aaple-logo" alt="Aaple Sarkar Logo" />
-
+        <img class="right-logo" src="{{APLESEVA_LOGO}}" alt="Aaple Sarkar Logo" />
         {{/if}}
       </div>
 
-      <!-- =====================================================
-         OUT NO / DATE
-         ===================================================== -->
+      <!-- =================================================
+             OUT NO / DATE
+             ================================================= -->
 
       <div class="reference-row">
         <div class="reference-left">
@@ -476,24 +476,24 @@
         </div>
       </div>
 
-      <!-- =====================================================
-         TITLE
-         ===================================================== -->
+      <!-- =================================================
+             TITLE
+             ================================================= -->
 
-      <div class="title">मालकी हक्कात बदल</div>
+      <div class="certificate-title">वापरात बदल</div>
 
-      <!-- =====================================================
-         APPLICANT
-         ===================================================== -->
+      <!-- =================================================
+             APPLICANT
+             ================================================= -->
 
       <div class="applicant-section">
-        <div class="to">प्रति,</div>
+        <div class="to-label">प्रति,</div>
 
         <table class="applicant-table">
           <tr>
             <td class="applicant-label">ग्राहकाचे नाव</td>
 
-            <td class="applicant-colon">:</td>
+            <td class="colon-cell">:</td>
 
             <td class="applicant-value">{{APPLINAME}}</td>
           </tr>
@@ -501,120 +501,110 @@
           <tr>
             <td class="applicant-label">ग्राहकाचा पत्ता</td>
 
-            <td class="applicant-colon">:</td>
+            <td class="colon-cell">:</td>
 
             <td class="applicant-value">{{APPLIADDRESS}}</td>
           </tr>
         </table>
 
-        <!-- =================================================
-             SUBJECT
-             ================================================= -->
+        <!-- SUBJECT -->
 
-        <div class="subject-section">
-          <div class="subject-row">
-            <div class="subject-label">विषय</div>
+        <div class="subject-row">
+          <div class="subject-label">विषय</div>
 
-            <div class="subject-colon">:</div>
+          <div class="subject-colon">:</div>
 
-            <div class="subject-value">{{VISHAY}}</div>
-          </div>
+          <div class="subject-value">{{VISHAY}}</div>
+        </div>
 
-          <div class="subject-row">
-            <div class="subject-label">संदर्भ</div>
+        <!-- REFERENCE -->
 
-            <div class="subject-colon">:</div>
+        <div class="subject-row">
+          <div class="subject-label">संदर्भ</div>
 
-            <div class="subject-value">{{SANDHARBH}}</div>
-          </div>
+          <div class="subject-colon">:</div>
+
+          <div class="subject-value">{{SANDHARBH}}</div>
         </div>
       </div>
 
-      <!-- =====================================================
-         MAIN DETAILS
-         ===================================================== -->
+      <!-- =================================================
+             MAIN DETAILS
+             ================================================= -->
 
-      <div class="details-section">
+      <div class="main-section">
         <div class="salutation">महोदय,</div>
 
         <table class="details-table">
           <!-- ग्राहक क्रमांक -->
 
           <tr>
-            <td class="detail-label">ग्राहक क्रमांक</td>
+            <td class="details-label">ग्राहक क्रमांक</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{CONNNO}}</td>
-          </tr>
-
-          <!-- मूळ धारक / ग्राहकाचे नाव -->
-
-          <tr>
-            <td class="detail-label">मूळ धारकाचे / ग्राहकाचे नाव</td>
-
-            <td class="detail-colon">:</td>
-
-            <td class="detail-value">{{CURRCONAME}}</td>
+            <td class="details-value">{{CONSNO}}</td>
           </tr>
 
           <!-- मीटरचा आकार -->
 
           <tr>
-            <td class="detail-label">मीटरचा आकार (१ इंच, १/२ इंच, २ इंच)</td>
+            <td class="details-label">मीटरचा आकार (१ इंच, १/२ इंच, २ इंच)</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{METERTYPE}}</td>
+            <td class="details-value">{{CURCONSIZESRCH}}</td>
           </tr>
 
-          <!-- संयोजनाचे ठिकाण व पत्ता -->
+          <!-- संयोजनाचा ठिकाण / पत्ता -->
 
           <tr>
-            <td class="detail-label">संयोजनाचे ठिकाण व पत्ता</td>
+            <td class="details-label">संयोजनाचा ठिकाण / पत्ता</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{APPLIADDRESS}}</td>
+            <td class="details-value">{{CONADDRESSSRCH}}</td>
           </tr>
 
           <!-- सध्याची वर्गवारी -->
 
           <tr>
-            <td class="detail-label">सध्याची वर्गवारी घरगुती / बिगर घरगुती</td>
+            <td class="details-label">सध्याची वर्गवारी</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{BCHOUSEHOLD}}</td>
+            <td class="details-value">{{USGNAME}}</td>
           </tr>
 
-          <!-- सुधारित धारकाचे / मालकाचे नाव -->
+          <!-- सुधारित वर्गवारी -->
 
           <tr>
-            <td class="detail-label">सुधारित धारकाचे / मालकाचे नाव</td>
+            <td class="details-label">सुधारित वर्गवारी</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{NEWONAME}}</td>
+            <td class="details-value">{{CONNSIZE}}</td>
           </tr>
 
-          <!-- सुधारित हस्तांतरण लागू केल्याचा दिनांक -->
+          <!-- सुधारित वर्गवारी लागू केल्याचा दिनांक -->
 
           <tr>
-            <td class="detail-label">सुधारित हस्तांतरण लागू केल्याचा दिनांक</td>
+            <td class="details-label">सुधारित वर्गवारी लागू केल्याचा दिनांक</td>
 
-            <td class="detail-colon">:</td>
+            <td class="details-colon">:</td>
 
-            <td class="detail-value">{{ACCEPTDATE}}</td>
+            <td class="details-value">{{CONNRECONNDT}}</td>
           </tr>
         </table>
       </div>
 
-      <!-- =====================================================
-         SIGNATURE
-         ===================================================== -->
+      <!-- =================================================
+             SIGNATURE
+             ================================================= -->
 
-      <div class="signature">
+      <div class="signature-section">
+        <div class="signature-space"></div>
+
         <div>उप अभियंता,</div>
 
         <div>पाणी पुरवठा विभाग</div>
@@ -622,12 +612,12 @@
         <div>{{CORPORATIONNAME}}</div>
       </div>
 
-      <!-- =====================================================
-         FOOTER NOTE
-         ===================================================== -->
+      <!-- =================================================
+             FOOTER NOTE
+             ================================================= -->
 
       <div class="footer-note">
-        <p>टीप :- जलप्रवाहक / मीटर रिडर वरीलप्रमाणे कनेक्शनच्या आकारामध्ये / मालकाकमध्ये बदल केल्याची नोंद जलमापक नोंद वहीत तसेच रीडिंग रजिस्टरमध्ये घेऊन बिल सुधारित दराप्रमाणे आकारणीची कार्यवाही करावी.</p>
+        <p>(टीप:- सदर प्रमाणपत्रामध्ये / बिलामध्ये काही त्रुटी असल्यास संबंधित कार्यालयाशी संपर्क साधावा. प्रमाणपत्रामध्ये काही दुरुस्ती आवश्यक असल्यास संबंधित कार्यालयास कळवावे.)</p>
       </div>
     </div>
   </body>

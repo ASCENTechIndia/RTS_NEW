@@ -1,8 +1,9 @@
-
-export function ok(res, data = null, message = "success") {
+function ok(res, data = null, message = "success") {
   return res.json({ ok: true, message, data });
 }
 
-export function fail(res, error = "failed", status = 400) {
+function fail(res, error = "failed", status = 400) {
   return res.status(status).json({ ok: false, error });
 }
+
+module.exports = { ok, fail };

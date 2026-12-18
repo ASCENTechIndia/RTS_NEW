@@ -1,17 +1,28 @@
+// const { AppError } = require("../libs/errors");
 
-import { ZodError } from "zod";
+// module.exports = (schema) => (req, res, next) => {
+//   const parsed = schema.safeParse(req.body);
+//   if (!parsed.success) {
+//     return next(new AppError(parsed.error.errors[0].message, 422));
+//   }
+//   req.body = parsed.data;
+//   next();
+// };
+// src/middlewares/validate.middleware.js
+const { ZodError } = require("zod");
 
-export const validate = (schema) => (req, res, next) => {
+module.exports = (schema) => (req, res, next) => {
   try {
+    // parse + also apply defaults/transforms
     const parsed = schema.parse(req.body);
 
-    // Apply Zod defaults and transformations
+    // replace body with validated data
     req.body = parsed;
-
     next();
-  } catch (error) {
-    if (error instanceof ZodError) {
-      const first = error.issues?.[0];
+  } catch (err) {
+    // Zod validation error
+    if (err instanceof ZodError) {
+      const first = err.issues?.[0];
 
       return res.status(400).json({
         ok: false,
@@ -20,6 +31,10 @@ export const validate = (schema) => (req, res, next) => {
       });
     }
 
-    return next(error);
+    // other errors
+    return res.status(400).json({
+      ok: false,
+      error: err?.message || "Validation failed",
+    });
   }
 };

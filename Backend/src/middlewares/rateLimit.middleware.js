@@ -1,18 +1,21 @@
+//rateLimit.middleware.js
 
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
-import { AppError } from "../libs/errors.js";
-
+const rateLimit = require("express-rate-limit");
+const { ipKeyGenerator } = require("express-rate-limit");
+const { AppError } = require("../libs/errors");
 /**
+ * =========================
  * Generic rate limiter
+ * =========================
  *
  * Usage:
- * router.use(rateLimitMiddleware())
- * router.post("/login", rateLimitMiddleware({ max: 10 }))
+ *   router.use(rateLimitMiddleware())
+ *   router.post("/login", rateLimitMiddleware({ max: 10 }))
  */
-export function rateLimitMiddleware(options = {}) {
+function rateLimitMiddleware(options = {}) {
   return rateLimit({
-    windowMs: options.windowMs || 15 * 60 * 1000,
-    max: options.max || 1000,
+    windowMs: options.windowMs || 15 * 60 * 1000, // 15 minutes
+    max: options.max || 1000, // max requests per window per IP
     standardHeaders: true,
     legacyHeaders: false,
 
@@ -28,37 +31,38 @@ export function rateLimitMiddleware(options = {}) {
 }
 
 /**
+ * =========================
  * OTP-specific limiter
+ * =========================
+ * Very strict — protects OTP abuse
+ *
+ * Usage:
+ *   router.post("/send-otp", otpRateLimit, controller.sendOtp)
  */
-export const otpRateLimit = rateLimit({
+const otpRateLimit = rateLimit({
   windowMs: 5 * 60 * 1000,
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
 
   keyGenerator: (req) => {
+    // Use mobile if available, else safe IP key (IPv6-safe)
     const mobile = req.body?.mobile;
-
-    return mobile
-      ? `mobile:${mobile}`
-      : ipKeyGenerator(req.ip);
+    return mobile ? `mobile:${mobile}` : ipKeyGenerator(req);
   },
 
   handler: (req, res, next) => {
-    next(
-      new AppError(
-        "Too many OTP requests. Please wait and try again.",
-        429
-      )
-    );
+    next(new AppError("Too many OTP requests. Please wait and try again.", 429));
   },
 });
 
 /**
+ * =========================
  * Login-specific limiter
+ * =========================
  */
-export const loginRateLimit = rateLimit({
-  windowMs: 10 * 60 * 1000,
+const loginRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000, // 10 minutes
   max: 50,
   standardHeaders: true,
   legacyHeaders: false,
@@ -72,3 +76,9 @@ export const loginRateLimit = rateLimit({
     );
   },
 });
+
+module.exports = {
+  rateLimitMiddleware,
+  otpRateLimit,
+  loginRateLimit,
+};

@@ -1,33 +1,26 @@
-
-import { executeQueryTMC } from "../../db/queryExecutor.js";
-import { executeProcedureTMC } from "../../db/procedureExecutor.js";
-import { AppError } from "../../libs/errors.js";
-
+const { executeQuery } = require("../../db/queryExecutor");
+const { executeProcedure } = require("../../db/procedureExecutor");
+const { AppError } = require("../../libs/errors");
 /**
  * Executes dynamic query
  * - READ-ONLY by default
  * - Optional write allowed for ADMIN
  */
-export async function runDynamicQuery({
-  sql,
-  params = [],
-  allowWrite = false,
-}) {
+async function runDynamicQuery({ sql, params = [], allowWrite = false }) {
   if (!sql) throw new AppError("SQL is required", 422);
 
   const upperSql = sql.trim().toUpperCase();
 
   // 🚫 Block dangerous commands
   const blocked = ["DROP ", "TRUNCATE ", "ALTER ", "DELETE FROM"];
-
   if (!allowWrite && blocked.some((k) => upperSql.includes(k))) {
     throw new AppError("Write operations are not allowed", 403);
   }
 
-  return executeQueryTMC(sql, params);
+  return executeQuery(sql, params);
 }
 
-export async function runStoredProcedure({
+async function runStoredProcedure({
   name,
   params,
   isFunction,
@@ -39,10 +32,12 @@ export async function runStoredProcedure({
     throw new AppError("Invalid procedure name", 400);
   }
 
-  return executeProcedureTMC({
+  return executeProcedure({
     name,
     params,
     isFunction: Boolean(isFunction),
     useTx: true,
   });
 }
+
+module.exports = { runDynamicQuery, runStoredProcedure };

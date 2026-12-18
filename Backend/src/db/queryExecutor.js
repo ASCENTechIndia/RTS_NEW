@@ -1,19 +1,15 @@
-
-import oracledb from "oracledb";
-import { getConnectionTMC } from "../config/db.js";
+const oracledb = require("oracledb");
+const { getConnectionTMC } = require("../config/db");
 
 /**
  * Generic query executor (Oracle)
- *
  * @param {string} sql - SQL with :params
- * @param {Object} binds - Bind variables
- * @param {Object} options - Extra options
+ * @param {Object} binds - bind variables { key: value }
+ * @param {Object} options - extra options (optional)
  */
-export async function executeQueryTMC(
-  sql,
-  binds = {},
-  options = {}
-) {
+
+
+async function executeQueryTMC(sql, binds = {}, options = {}) {
   let connection;
 
   try {
@@ -26,7 +22,7 @@ export async function executeQueryTMC(
       binds,
       {
         outFormat: oracledb.OUT_FORMAT_OBJECT,
-        autoCommit: options.autoCommit || false,
+        autoCommit: options.autoCommit || false
       }
     );
 
@@ -36,20 +32,23 @@ export async function executeQueryTMC(
       success: true,
       rows: result.rows || [],
       rowCount: result.rows ? result.rows.length : 0,
-      executionTimeMs: duration,
+      executionTimeMs: duration
     };
-  } catch (error) {
+
+  } catch (err) {
     return {
       success: false,
-      error: error.message,
+      error: err.message
     };
   } finally {
     if (connection) {
       try {
         await connection.close();
-      } catch (error) {
-        console.error("Error closing connection:", error);
+      } catch (e) {
+        console.error("Error closing connection:", e);
       }
     }
   }
 }
+
+module.exports = { executeQueryTMC};
