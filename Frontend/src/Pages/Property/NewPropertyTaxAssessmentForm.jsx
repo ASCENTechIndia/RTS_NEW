@@ -86,14 +86,12 @@ const initialValues = {
     propertyAreaMr: "",
     propertyUsage: "",
     propertyUsageMr: "",
-
     ocOrderNumber: "",
     ocOrderNumberMr: "",
     ocOrderDate: "",
     ccAvailable: "",
     ccNumber: "",
     ccNumberMr: "",
-
     declarationAccepted: false
 };
 
