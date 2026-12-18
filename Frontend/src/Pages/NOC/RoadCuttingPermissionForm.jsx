@@ -1084,7 +1084,7 @@ const RoadCuttingPermissionForm = () => {
 
                                             {/* Start Date English */}
                                             <div className="space-y-2">
-                                                <Label className="font-medium">
+                                                <Label className="font-medium whitespace-nowrap">
                                                     Work Period - From Date
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
@@ -1103,7 +1103,7 @@ const RoadCuttingPermissionForm = () => {
 
                                             {/* Start Date Marathi */}
                                             <div className="space-y-2">
-                                                <Label className="font-medium">
+                                                <Label className="font-medium whitespace-nowrap">
                                                     कामाचा कालावधी - पासून
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
@@ -1122,7 +1122,7 @@ const RoadCuttingPermissionForm = () => {
 
                                             {/* End Date English */}
                                             <div className="space-y-2">
-                                                <Label className="font-medium">
+                                                <Label className="font-medium whitespace-nowrap">
                                                     Work Period - To Date
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
@@ -1141,7 +1141,7 @@ const RoadCuttingPermissionForm = () => {
 
                                             {/* End Date Marathi */}
                                             <div className="space-y-2">
-                                                <Label className="font-medium">
+                                                <Label className="font-medium whitespace-nowrap">
                                                     कामाचा कालावधी - पर्यंत
                                                     <span className="text-red-500"> *</span>
                                                 </Label>
@@ -1251,7 +1251,7 @@ const RoadCuttingPermissionForm = () => {
                                         </div>
 
                                         <div className="space-y-2">
-                                            <Label className="font-medium">
+                                            <Label className="font-medium whitespace-nowrap">
                                                 Applicant Signature
                                             </Label>
 
