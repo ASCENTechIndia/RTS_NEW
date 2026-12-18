@@ -13,7 +13,6 @@ const requiredText = (fieldName, maxLength = 5000) =>
     .min(1, `${fieldName} is required`)
     .max(maxLength, `${fieldName} is too long`);
 
-
 /* --------------------------------
    New Property Tax Assessment Schema
 -------------------------------- */
@@ -29,18 +28,23 @@ const newPropertyTaxAssessmentSchema = z
     ulbNameMr: optionalText,
 
     // Owner Details
+    identificationType: z
+      .enum(["AADHAAR", "MAHASARATHI", "A", "M"])
+      .optional()
+      .default("AADHAAR"),
+
     ownerAadhaar: z
       .string()
       .regex(/^\d{12}$/, "Aadhaar must contain exactly 12 digits"),
 
     ownerAadhaarMr: optionalText,
 
-    gender: z.enum(["MALE", "FEMALE", "OTHER"], {
+    gender: z.enum(["MALE", "FEMALE", "OTHER", "M", "F", "O"], {
       error: "Please select gender",
     }),
 
     ownerName: requiredText("Owner name", 200),
-    ownerNameMr: optionalText,
+    ownerNameMr: requiredText("Owner name in Marathi", 200),
 
     mobile: z
       .string()
@@ -60,7 +64,7 @@ const newPropertyTaxAssessmentSchema = z
 
     // Assessment Details
     assessmentType: z.enum(
-      ["OC_RECEIVED", "OC_NOT_RECEIVED", "LAND"],
+      ["OC_RECEIVED", "OC_NOT_RECEIVED", "LAND", "1", "2", "3"],
       {
         error: "Please select assessment type",
       }
@@ -68,7 +72,7 @@ const newPropertyTaxAssessmentSchema = z
 
     // Property Details
     propertyAddress: requiredText("Property address"),
-    propertyAddressMr: optionalText,
+    propertyAddressMr: requiredText("Property address in Marathi"),
 
     latitude: z.string().min(1, "Latitude is required"),
     latitudeMr: optionalText,
@@ -87,7 +91,7 @@ const newPropertyTaxAssessmentSchema = z
     propertyAreaMr: optionalText,
 
     propertyUsage: requiredText("Property usage", 500),
-    propertyUsageMr: optionalText,
+    propertyUsageMr: requiredText("Property usage in Marathi", 500),
 
     // OC Details
     ocOrderNumber: optionalText,
@@ -97,7 +101,7 @@ const newPropertyTaxAssessmentSchema = z
 
     // CC Details
     ccAvailable: z
-      .enum(["", "YES", "NO"])
+      .enum(["", "YES", "NO", "Y", "N"])
       .optional()
       .default(""),
 
@@ -110,11 +114,6 @@ const newPropertyTaxAssessmentSchema = z
     }),
   })
   .passthrough()
-
-  /* --------------------------------
-     Conditional Validation
-  -------------------------------- */
-
   .superRefine((data, ctx) => {
     const latitude = Number(data.latitude);
     const longitude = Number(data.longitude);
@@ -156,7 +155,7 @@ const newPropertyTaxAssessmentSchema = z
     }
 
     // OC Received
-    if (data.assessmentType === "OC_RECEIVED") {
+    if (["OC_RECEIVED", "1"].includes(data.assessmentType)) {
       if (!data.ocOrderNumber.trim()) {
         ctx.addIssue({
           code: "custom",
@@ -175,7 +174,7 @@ const newPropertyTaxAssessmentSchema = z
     }
 
     // OC Not Received
-    if (data.assessmentType === "OC_NOT_RECEIVED") {
+    if (["OC_NOT_RECEIVED", "2"].includes(data.assessmentType)) {
       if (!data.ccAvailable) {
         ctx.addIssue({
           code: "custom",
@@ -185,7 +184,7 @@ const newPropertyTaxAssessmentSchema = z
       }
 
       if (
-        data.ccAvailable === "YES" &&
+        ["YES", "Y"].includes(data.ccAvailable) &&
         !data.ccNumber.trim()
       ) {
         ctx.addIssue({
@@ -196,7 +195,6 @@ const newPropertyTaxAssessmentSchema = z
       }
     }
   });
-
 
 module.exports = {
   newPropertyTaxAssessmentSchema,

@@ -24,10 +24,12 @@ const propertyTaxReassessmentSchema = z
       .string()
       .regex(/^\d{12}$/, "Owner Aadhaar must contain exactly 12 digits"),
     ownerAadhaarMr: optionalText,
-    gender: requiredText("Gender", 50),
+    gender: z.enum(["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O"], {
+      error: "Please select Gender",
+    }),
     genderMr: optionalText,
     ownerFullName: requiredText("Owner Full Name", 200),
-    ownerFullNameMr: optionalText,
+    ownerFullNameMr: requiredText("Owner Full Name in Marathi", 200),
     ownerMobile: z
       .string()
       .regex(/^\d{10}$/, "Owner Mobile number must contain exactly 10 digits"),
@@ -42,7 +44,12 @@ const propertyTaxReassessmentSchema = z
     emailMr: optionalText,
 
     // B. Property and Reassessment Details
-    propertyCategory: requiredText("Property category", 100),
+    propertyCategory: z.enum(
+      ["Construction", "Land", "CONSTRUCTION", "LAND", "C", "L"],
+      {
+        error: "Please select Property category",
+      }
+    ),
     propertyCategoryMr: optionalText,
     reassessmentReasons: z
       .array(z.string())
@@ -51,7 +58,7 @@ const propertyTaxReassessmentSchema = z
     propertyNumber: requiredText("Property Number", 200),
     propertyNumberMr: optionalText,
     propertyAddress: requiredText("Full Address of Property"),
-    propertyAddressMr: optionalText,
+    propertyAddressMr: requiredText("Full Address of Property in Marathi"),
     latitude: optionalText,
     latitudeMr: optionalText,
     longitude: optionalText,
@@ -80,6 +87,46 @@ const propertyTaxReassessmentSchema = z
   })
   .passthrough()
   .superRefine((data, ctx) => {
+    const prevArea = Number(data.previousArea);
+    if (!Number.isFinite(prevArea) || prevArea <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["previousArea"],
+        message: "Previous Property Area must be greater than zero",
+      });
+    }
+
+    const revArea = Number(data.revisedArea);
+    if (!Number.isFinite(revArea) || revArea <= 0) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["revisedArea"],
+        message: "Revised Property Area must be greater than zero",
+      });
+    }
+
+    if (String(data.latitude || "").trim()) {
+      const lat = Number(data.latitude);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["latitude"],
+          message: "Invalid Latitude",
+        });
+      }
+    }
+
+    if (String(data.longitude || "").trim()) {
+      const lng = Number(data.longitude);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["longitude"],
+          message: "Invalid Longitude",
+        });
+      }
+    }
+
     if (data.reassessmentReasons.includes("changeInUse")) {
       if (!data.previousUsage.trim()) {
         ctx.addIssue({
@@ -88,27 +135,31 @@ const propertyTaxReassessmentSchema = z
           message: "Previous usage of property is required",
         });
       }
-      if (!data.newUsage.trim()) {
+      if (
+        !["Residential", "Commercial", "Industrial", "Mixed Use", "Other"].includes(
+          data.newUsage.trim()
+        )
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["newUsage"],
-          message: "New usage of property is required",
+          message: "Invalid New Property Usage",
         });
       }
     }
 
     if (data.reassessmentReasons.includes("subdivision")) {
       const subCount = parseInt(data.numberOfSubdivisions, 10);
-      if (Number.isNaN(subCount) || subCount < 1) {
+      if (Number.isNaN(subCount) || subCount < 1 || subCount > 20) {
         ctx.addIssue({
           code: "custom",
           path: ["numberOfSubdivisions"],
-          message: "Please enter a valid Number of subdivisions",
+          message: "Subdivision Count must be between 1 and 20",
         });
         return;
       }
 
-      for (let i = 1; i <= Math.min(subCount, 20); i++) {
+      for (let i = 1; i <= subCount; i++) {
         if (!String(data[`subdivisionNo_${i}`] || "").trim()) {
           ctx.addIssue({
             code: "custom",

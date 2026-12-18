@@ -5,6 +5,9 @@ const service = require("./UnoccupiedPropertyTaxExemption.service");
 const submitUnoccupiedPropertyTaxExemption = asyncHandler(async (req, res) => {
   const payload = {
     ...req.body,
+    ulbId: req.body.ulbId || req.body.ulbid || req.user?.ulbId,
+    corpId: req.body.corpId || req.body.corpid || req.user?.corpId,
+    userId: req.user?.id || req.user?.userId || req.body.userId,
     submittedBy: req.user?.id || null,
   };
 
@@ -15,7 +18,8 @@ const submitUnoccupiedPropertyTaxExemption = asyncHandler(async (req, res) => {
   return ok(
     res,
     result,
-    "Unoccupied Property Tax Exemption application submitted successfully"
+    result.message ||
+      "Unoccupied Property Tax Exemption application submitted successfully"
   );
 });
 

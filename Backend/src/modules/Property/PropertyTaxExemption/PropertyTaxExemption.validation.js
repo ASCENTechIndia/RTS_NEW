@@ -22,9 +22,12 @@ const propertyTaxExemptionSchema = z
       .string()
       .regex(/^\d{12}$/, "Aadhaar must contain exactly 12 digits"),
     ownerAadhaarMr: optionalText,
-    gender: requiredText("Applicant Gender", 50),
+    gender: z.enum(["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O"], {
+      error: "Please select Applicant Gender",
+    }),
+    genderMr: optionalText,
     ownerName: requiredText("Owner Full Name", 200),
-    ownerNameMr: optionalText,
+    ownerNameMr: requiredText("Owner Full Name in Marathi", 200),
     mobile: z
       .string()
       .regex(/^\d{10}$/, "Mobile number must contain exactly 10 digits"),
@@ -44,7 +47,7 @@ const propertyTaxExemptionSchema = z
     waterConnectionNumber: requiredText("Water Connection Number", 200),
     waterConnectionNumberMr: optionalText,
     propertyAddress: requiredText("Property Address"),
-    propertyAddressMr: optionalText,
+    propertyAddressMr: requiredText("Property Address in Marathi"),
     propertyType: requiredText("Property Type / Construction Type", 200),
     propertyTypeMr: optionalText,
     propertyUsage: requiredText("Property Usage Type", 200),
@@ -57,6 +60,10 @@ const propertyTaxExemptionSchema = z
         "ECOLOGICAL_SCHEME",
         "EX_SERVICEMAN",
         "OTHER",
+        "1",
+        "2",
+        "3",
+        "4",
       ],
       {
         error: "Please select Reason for Exemption",
@@ -73,7 +80,10 @@ const propertyTaxExemptionSchema = z
   })
   .passthrough()
   .superRefine((data, ctx) => {
-    if (data.exemptionReason === "OTHER" && !data.otherReason.trim()) {
+    if (
+      ["OTHER", "4"].includes(data.exemptionReason) &&
+      !data.otherReason.trim()
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["otherReason"],

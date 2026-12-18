@@ -2,6 +2,13 @@ const { z } = require("zod");
 
 const optionalText = z.string().max(5000).optional().default("");
 
+const requiredText = (fieldName, maxLength = 5000) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${fieldName} is required`)
+    .max(maxLength, `${fieldName} is too long`);
+
 const unoccupiedPropertyTaxExemptionSchema = z
   .object({
     // Application Details
@@ -17,9 +24,11 @@ const unoccupiedPropertyTaxExemptionSchema = z
       .string()
       .regex(/^\d{12}$/, "Owner Aadhaar must contain exactly 12 digits"),
     ownerAadhaarMr: optionalText,
-    ownerName: optionalText,
+    ownerName: requiredText("Owner Name", 200),
     ownerNameMr: optionalText,
-    gender: optionalText,
+    gender: z.enum(["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O", "1", "2", "3"], {
+      error: "Please select Gender",
+    }),
     genderMr: optionalText,
     ownerMobile: z
       .string()
@@ -35,11 +44,11 @@ const unoccupiedPropertyTaxExemptionSchema = z
     ownerEmailMr: optionalText,
 
     // B. Property Details
-    propertyNumber: optionalText,
+    propertyNumber: requiredText("Property Number", 200),
     propertyNumberMr: optionalText,
     waterNumber: optionalText,
     waterNumberMr: optionalText,
-    propertyAddress: optionalText,
+    propertyAddress: requiredText("Property Address"),
     propertyAddressMr: optionalText,
     propertyTypeConstruction: optionalText,
     propertyTypeConstructionMr: optionalText,
@@ -88,7 +97,20 @@ const unoccupiedPropertyTaxExemptionSchema = z
       error: "Please read and accept the self-declaration",
     }),
   })
-  .passthrough();
+  .passthrough()
+  .superRefine((data, ctx) => {
+    if (
+      data.nonOccupancyFrom &&
+      data.nonOccupancyTo &&
+      data.nonOccupancyFrom > data.nonOccupancyTo
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["nonOccupancyTo"],
+        message: "Vacancy From Date cannot be greater than To Date",
+      });
+    }
+  });
 
 module.exports = {
   unoccupiedPropertyTaxExemptionSchema,
