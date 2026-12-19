@@ -5,6 +5,7 @@ import { Loader2, AlertCircle } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 const BASE_URL = import.meta.env.VITE_BASE_URL;
+const inFlightIntegrateRequests = new Map();
 
 const getQueryParam = (searchParams, ...keys) => {
   for (const key of keys) {
@@ -49,7 +50,7 @@ const FrmIntegrate = () => {
       setError("");
 
       try {
-        const response = await axios.post(`${BASE_URL}/api/app/integrate`, {
+        const requestKey = JSON.stringify({
           str,
           ns,
           ULBID: ulbId,
@@ -57,6 +58,25 @@ const FrmIntegrate = () => {
           reqtype,
           appid,
         });
+
+        let pendingRequest = inFlightIntegrateRequests.get(requestKey);
+        if (!pendingRequest) {
+          pendingRequest = axios
+            .post(`${BASE_URL}/api/app/integrate`, {
+              str,
+              ns,
+              ULBID: ulbId,
+              ULBDistrict: ulbDistrict,
+              reqtype,
+              appid,
+            })
+            .finally(() => {
+              inFlightIntegrateRequests.delete(requestKey);
+            });
+          inFlightIntegrateRequests.set(requestKey, pendingRequest);
+        }
+
+        const response = await pendingRequest;
 
         if (ignore) return;
 

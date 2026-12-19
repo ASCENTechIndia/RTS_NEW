@@ -138,6 +138,11 @@ function parseMahaOnlineXml(xmlData) {
     throw new AppError("Invalid or empty ResMessage in MahaOnline XML response.", 502);
   }
 
+  const xmlError = extractXmlTagValue(xmlData, "error");
+  if (xmlError) {
+    throw new AppError(`MahaOnline error: ${xmlError}`, 400);
+  }
+
   const parsed = {};
   const orderedValues = [];
 
@@ -145,6 +150,10 @@ function parseMahaOnlineXml(xmlData) {
     const val = extractXmlTagValue(xmlData, field);
     parsed[field] = val;
     orderedValues.push(val);
+  }
+
+  if (!parsed.UserID) {
+    throw new AppError("MahaOnline XML response did not contain UserID.", 502);
   }
 
   return { parsed, orderedValues };
@@ -224,26 +233,26 @@ async function processIntegrateFlow({
     throw new AppError("Missing required 'ULBID' parameter", 400);
   }
 
-  // Matches FrmIntegrate.aspx.cs ULBID == "19" redirect
-  if (cleanUlbId === "19") {
-    const redirectUrl =
-      `https://citizenservices.smkc.in/FrmIntegrate.aspx?str=${encodeURIComponent(cleanStr)}` +
-      `&ns=${encodeURIComponent(cleanNs || "")}` +
-      `&ULBID=${encodeURIComponent(cleanUlbId)}` +
-      `&ULBDistrict=${encodeURIComponent(cleanUlbDistrict || "")}`;
+//   // Matches FrmIntegrate.aspx.cs ULBID == "19" redirect
+//   if (cleanUlbId === "19") {
+//     const redirectUrl =
+//       `https://citizenservices.smkc.in/FrmIntegrate.aspx?str=${encodeURIComponent(cleanStr)}` +
+//       `&ns=${encodeURIComponent(cleanNs || "")}` +
+//       `&ULBID=${encodeURIComponent(cleanUlbId)}` +
+//       `&ULBDistrict=${encodeURIComponent(cleanUlbDistrict || "")}`;
 
-    logIntegrateStep("EXTERNAL_REDIRECT", "Redirecting ULBID 19 to SMKC portal", {
-      traceId,
-      ULBID: cleanUlbId,
-      redirectUrl,
-    });
+//     logIntegrateStep("EXTERNAL_REDIRECT", "Redirecting ULBID 19 to SMKC portal", {
+//       traceId,
+//       ULBID: cleanUlbId,
+//       redirectUrl,
+//     });
 
-    return {
-      isExternalRedirect: true,
-      redirectUrl,
-      nextRoute: null,
-    };
-  }
+//     return {
+//       isExternalRedirect: true,
+//       redirectUrl,
+//       nextRoute: null,
+//     };
+//   }
 
   logIntegrateStep("VALIDATE_PARAMS_SUCCESS", "Parameters validated", {
     traceId,
