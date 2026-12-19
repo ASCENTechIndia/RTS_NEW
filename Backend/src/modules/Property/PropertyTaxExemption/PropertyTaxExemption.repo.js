@@ -260,7 +260,7 @@ async function insertPropertyTaxExemption(payload) {
 
     IN_SERVICEID: requireValue(
       toNullableNumber(
-        payload.serviceId ?? payload.serviceid ?? 5005
+        payload.serviceId ?? payload.serviceid ?? 924
       ),
       "Service ID"
     ),

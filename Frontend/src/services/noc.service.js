@@ -10,9 +10,9 @@ export const NOC_API_ENDPOINTS = {
 };
 
 export const NOC_SERVICE_IDS = {
-  mandapStall: 5007,
-  roadCutting: 5015,
-  treeBranchCutting: 5016,
+  mandapStall: 932,
+  roadCutting: 931,
+  treeBranchCutting: 933,
 };
 
 export const mapTreeBranchCuttingPayload = (values = {}, context = {}) => {

@@ -15,19 +15,27 @@ export const PROPERTY_API_ENDPOINTS = {
 };
 
 const PROPERTY_ENDPOINT_SERVICE_IDS = {
-  [PROPERTY_API_ENDPOINTS.newAssessment]: 5001,
-  [PROPERTY_API_ENDPOINTS.demolitionPermission]: 5002,
-  [PROPERTY_API_ENDPOINTS.ownershipTransfer]: 5003,
-  [PROPERTY_API_ENDPOINTS.taxReassessment]: 5004,
-  [PROPERTY_API_ENDPOINTS.taxExemption]: 5005,
-  [PROPERTY_API_ENDPOINTS.unoccupiedExemption]: 5006,
+  [PROPERTY_API_ENDPOINTS.newAssessment]: 921,
+  [PROPERTY_API_ENDPOINTS.demolitionPermission]: 925,
+  [PROPERTY_API_ENDPOINTS.ownershipTransfer]: 920,
+  [PROPERTY_API_ENDPOINTS.taxReassessment]: 922,
+  [PROPERTY_API_ENDPOINTS.taxExemption]: 924,
+  [PROPERTY_API_ENDPOINTS.unoccupiedExemption]: 923,
 };
 
 /**
  * Normalizes Formik values for Property JSON endpoints and attaches portal context.
  */
-export const buildPropertyJsonPayload = (values = {}, context = {}) =>
-  normalizeJsonPayload(values, context);
+export const buildPropertyJsonPayload = (values = {}, context = {}) => {
+  const payload = normalizeJsonPayload(values, context);
+  if (context?.serviceId === 923) {
+    if (!payload.serviceType) payload.serviceType = "RTS";
+    const idVal = String(payload.idNumber || payload.ownerAadhaar || "").trim();
+    if (!payload.idNumber && idVal) payload.idNumber = idVal;
+    if (!payload.idType) payload.idType = /^\d{12}$/.test(idVal) ? 1 : 2;
+  }
+  return payload;
+};
 
 /**
  * Builds a multipart FormData payload for Property Ownership Transfer,
@@ -38,6 +46,9 @@ export const buildOwnershipTransferFormData = (values = {}, context = {}) => {
   const portalContext = attachPortalContext({}, context);
   const normalized = {
     ...values,
+    zoneId: values.zoneId !== undefined && values.zoneId !== null && String(values.zoneId).trim() !== ""
+      ? String(values.zoneId).trim()
+      : "0",
     ulbId: String(portalContext.ulbId),
     corpId: String(portalContext.corpId),
     ...(portalContext.userId !== undefined

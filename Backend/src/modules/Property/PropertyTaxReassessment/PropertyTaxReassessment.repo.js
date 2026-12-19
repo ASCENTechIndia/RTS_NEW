@@ -217,7 +217,7 @@ async function insertPropertyTaxReassessment(payload) {
 
     IN_SERVICEID: requireValue(
       toNullableNumber(
-        payload.serviceId ?? payload.serviceid ?? 5004
+        payload.serviceId ?? payload.serviceid ?? 922
       ),
       "Service ID"
     ),

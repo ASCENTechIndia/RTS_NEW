@@ -106,7 +106,7 @@ async function insertRoadCuttingPermission(payload) {
   const binds = {
     in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
     in_corpid: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5015),
+    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 931),
     in_UserId: payload.userId || payload.submittedBy
       ? String(payload.userId || payload.submittedBy)
       : null,

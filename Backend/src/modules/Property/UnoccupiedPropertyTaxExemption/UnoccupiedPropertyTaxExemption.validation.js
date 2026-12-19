@@ -48,10 +48,10 @@ const unoccupiedPropertyTaxExemptionSchema = z
   .object({
     // Backend / application details
     ulbId: numericValue("ULB ID"),
-    corpId: numericValue("Corporation ID"),
+    corpId: z.union([z.string(), z.number()]).optional().default(0),
     serviceId: numericValue("Service ID"),
     userId: requiredText("User ID", 100),
-    serviceType: requiredText("Service Type", 50),
+    serviceType: z.string().trim().max(50).optional().default("RTS"),
 
     applicationNumber: optionalText,
     applicationNumberMr: optionalText,
@@ -61,12 +61,9 @@ const unoccupiedPropertyTaxExemptionSchema = z
     ulbNameMr: optionalText,
 
     // Owner identification
-    idType: numericValue("ID Type"),
+    idType: z.union([z.string(), z.number()]).optional().default(1),
 
-    idNumber: z.string()
-      .trim()
-      .min(1, "ID Number is required")
-      .max(50),
+    idNumber: optionalText,
 
     ownerAadhaar: optionalText,
     ownerAadhaarMr: optionalText,

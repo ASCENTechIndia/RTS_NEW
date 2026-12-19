@@ -12,8 +12,8 @@ export const TRADE_API_ENDPOINTS = {
 };
 
 export const TRADE_SERVICE_IDS = {
-  tradeLicense: 5012,
-  tradeLicenseTransfer: 5018,
+  tradeLicense: 935,
+  tradeLicenseTransfer: 936,
 };
 
 const APP_TYPE_MAP = {
@@ -130,6 +130,6 @@ export const handleTradeFormSubmit = async ({
     token,
     refreshAccessToken,
     user,
-    requireAuth: false,
+    requireAuth: true,
     onSuccess,
   });

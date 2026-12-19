@@ -142,7 +142,7 @@ async function insertPropertyOwnershipTransfer(payload) {
   const zoneId = toNullableNumber(
     payload.zoneId,
     "Zone ID"
-  );
+  ) ?? 0;
 
   const gender =
   GENDER_MAP[String(payload.gender || "").trim().toUpperCase()] || null;
@@ -155,7 +155,7 @@ async function insertPropertyOwnershipTransfer(payload) {
     in_UserId: toNullableString(payload.userId ?? payload.submittedBy),
 
     in_serviceid: toNullableNumber(
-      payload.serviceId ?? payload.serviceid,
+      payload.serviceId ?? payload.serviceid ?? 920,
       "Service ID"
     ),
 
@@ -168,8 +168,6 @@ async function insertPropertyOwnershipTransfer(payload) {
     in_FNAME: toNullableString(payload.ownerName),
     in_FNAME_MR: toNullableNvarchar(payload.ownerNameMr),
 
-    in_GENDER: toNullableString(payload.gender)?.toUpperCase(),
-
     // Both mobile fields are VARCHAR2 in Oracle.
     in_MOBILENO: toNullableString(payload.mobileNumber),
     in_EMAIL: toNullableString(payload.email),
@@ -177,7 +175,7 @@ async function insertPropertyOwnershipTransfer(payload) {
     in_TAXNO: toNullableString(payload.propertyTaxNumber),
     in_EXISTOWNER: toNullableString(payload.existingOwnerName),
     in_EXISTOWNER_MR: toNullableNvarchar(payload.existingOwnerNameMr),
-in_GENDER: gender,
+    in_GENDER: gender,
     in_TRANSFERTYPE: transferType,
     in_REGNO: toNullableString(payload.registrationNumber),
     in_TAXDUES: toNullableNumber(payload.existingDues, "Existing Dues"),

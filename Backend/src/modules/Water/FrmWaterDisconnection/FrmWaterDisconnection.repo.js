@@ -321,7 +321,7 @@ async function insertWaterDisconnection(payload) {
 
     IN_SERVICEID: {
       val: requiredNumber(
-        payload.serviceId ?? payload.serviceid,
+        payload.serviceId ?? payload.serviceid ?? 928,
         "Service ID"
       ),
       type: oracledb.NUMBER,

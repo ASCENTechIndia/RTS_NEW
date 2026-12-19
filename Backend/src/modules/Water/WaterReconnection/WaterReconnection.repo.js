@@ -89,7 +89,7 @@ async function insertWaterReconnection(payload) {
     in_DECLARATION_ACPT: declarationAccepted,
 
     in_IPADDRESS: payload.ipAddress || "127.0.0.1",
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5011),
+    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 927),
 
     out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
     out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },

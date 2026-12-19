@@ -1,6 +1,6 @@
 
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const DEVANAGARI_TO_ASCII = {
   "०": "0",
@@ -190,7 +190,7 @@ async function insertPlumberEmpanelmentApplication(payload) {
     ),
     IN_IPADDRESS: toNullableString(payload.ipAddress) || "127.0.0.1",
     IN_SERVICEID: toNullableNumber(
-      payload.serviceId ?? payload.serviceid ?? 5009
+      payload.serviceId ?? payload.serviceid ?? 930
     ),
 
     OUT_ERRCODE: {
@@ -238,7 +238,7 @@ async function insertPlumberEmpanelmentApplication(payload) {
     OUT_APPLID: "BIND_OUT",
   });
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(

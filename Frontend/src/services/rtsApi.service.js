@@ -82,9 +82,7 @@ export const attachPortalContext = (payload = {}, context = {}) => {
     context?.userId !== null &&
     String(context.userId).trim() !== ""
   ) {
-    next.userId = Number.isFinite(Number(context.userId))
-      ? Number(context.userId)
-      : String(context.userId).trim();
+    next.userId = String(context.userId).trim();
   }
 
   if (

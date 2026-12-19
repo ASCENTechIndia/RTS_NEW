@@ -107,7 +107,7 @@ const propertyOwnershipTransferSchema = z
     previousOwnerEmailMr: optionalText,
 
     // D. Property Details
-    zoneId: numericText("Zone ID"),
+    zoneId: optionalText,
     zoneOffice: requiredText("Zone Office", 100),
     zoneOfficeMr: optionalText,
 

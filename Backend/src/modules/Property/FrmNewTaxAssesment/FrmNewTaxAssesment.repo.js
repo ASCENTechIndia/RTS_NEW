@@ -215,7 +215,7 @@ async function insertNewPropertyTaxAssessment(payload) {
 
     in_IPADDRESS: payload.ipAddress || "127.0.0.1",
 
-    in_serviceid: toNumber(payload.serviceId ?? payload.serviceid ?? 5001),
+    in_serviceid: toNumber(payload.serviceId ?? payload.serviceid ?? 921),
 
     out_errcode: {
       dir: oracledb.BIND_OUT,

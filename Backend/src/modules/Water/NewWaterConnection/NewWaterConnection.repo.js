@@ -138,7 +138,7 @@ async function insertNewWaterConnection(payload) {
     IN_PLBRENROL_NO_MAR: payload.plumberNumberMr || null,
     IN_DECLARATION_ACPT: declarationAccepted,
     IN_IPADDRESS: payload.ipAddress || "127.0.0.1",
-    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5008),
+    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 926),
 
     OUT_ERRCODE: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
     OUT_ERRMSG: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },

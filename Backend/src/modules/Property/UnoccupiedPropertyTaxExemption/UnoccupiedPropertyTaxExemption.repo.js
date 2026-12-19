@@ -115,7 +115,7 @@ async function insertUnoccupiedPropertyTaxExemption(payload) {
     IN_CORPID: toNullableNumber(payload.corpId),
 
     // 3
-    IN_SERVICEID: toNullableNumber(payload.serviceId),
+    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 923),
 
     // 4
     IN_USERID: toNullableString(payload.userId),

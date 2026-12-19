@@ -14,19 +14,19 @@ export const WATER_API_ENDPOINTS = {
 };
 
 export const WATER_SERVICE_IDS = {
-  newWaterConnection: 5008,
-  plumberEmpanelment: 5009,
-  waterDisconnection: 5010,
-  waterReconnection: 5011,
-  drainageConnection: 513,
+  newWaterConnection: 926,
+  plumberEmpanelment: 930,
+  waterDisconnection: 928,
+  waterReconnection: 927,
+  drainageConnection: 929,
 };
 
 const WATER_AUTH_REQUIRED = {
   newWaterConnection: true,
-  plumberEmpanelment: false,
+  plumberEmpanelment: true,
   waterDisconnection: false,
   waterReconnection: true,
-  drainageConnection: false,
+  drainageConnection: true,
 };
 
 const fillMarathiFallback = (payload, enKey, mrKey) => {

@@ -242,7 +242,7 @@ async function insertPropertyDemolitionPermission(payload) {
     ),
 
     IN_SERVICEID: toNullableNumber(
-      payload.serviceId ?? payload.serviceid ?? 5002
+      payload.serviceId ?? payload.serviceid ?? 925
     ),
 
     OUT_ERRCODE: {
