@@ -1,26 +1,30 @@
+
 const repo = require("./UnoccupiedPropertyTaxExemption.repo");
 const { AppError } = require("../../../libs/errors");
 
-/**
- * Submit Unoccupied Property Tax Exemption application.
- */
 async function submitUnoccupiedPropertyTaxExemptionService(payload) {
   const outBinds = await repo.insertUnoccupiedPropertyTaxExemption(payload);
 
-  if (outBinds.out_errcode !== 9999) {
+  // Exact OUT bind names from Repository
+  const errCode = Number(outBinds.OUT_ERRCODE);
+  const errMsg = outBinds.OUT_ERRMSG;
+  const applicationNumber = outBinds.OUT_APPLINO;
+  const applicationId = outBinds.OUT_APPLID;
+
+  // Confirm with the procedure owner that 9999 is its success code.
+  if (errCode !== 9999) {
     throw new AppError(
-      outBinds.out_ErrMsg ||
-        "Failed to submit Unoccupied Property Tax Exemption application",
+      errMsg || `Application submission failed. Oracle error code: ${errCode}`,
       400
     );
   }
 
   return {
     success: true,
-    errCode: outBinds.out_errcode,
-    message: outBinds.out_ErrMsg || "Application submitted successfully.",
-    applicationNumber: outBinds.out_AppliNo,
-    applicationId: outBinds.out_Applid,
+    errCode,
+    message: errMsg || "Application submitted successfully.",
+    applicationNumber,
+    applicationId,
   };
 }
 

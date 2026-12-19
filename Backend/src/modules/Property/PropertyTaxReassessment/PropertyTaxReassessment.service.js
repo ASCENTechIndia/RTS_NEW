@@ -1,5 +1,5 @@
+
 const repo = require("./PropertyTaxReassessment.repo");
-const { AppError } = require("../../../libs/errors");
 
 /**
  * Submit Property Tax Reassessment application.
@@ -7,22 +7,27 @@ const { AppError } = require("../../../libs/errors");
 async function submitPropertyTaxReassessmentService(payload) {
   const outBinds = await repo.insertPropertyTaxReassessment(payload);
 
-  if (outBinds.out_errcode !== 9999) {
-    throw new AppError(
-      outBinds.out_ErrMsg ||
-        "Failed to submit Property Tax Reassessment application",
-      400
+  // Use exact bind names declared in the Repository.
+  const errCode = Number(outBinds.OUT_ERRCODE);
+  const errMsg = outBinds.OUT_ERRMSG;
+  const applicationNumber = outBinds.OUT_APPLINO;
+  const applicationId = outBinds.OUT_APPLID;
+
+  if (errCode !== 9999) {
+    throw new Error(
+      errMsg ||
+        `Failed to submit Property Tax Reassessment. Error code: ${errCode}`
     );
   }
 
   return {
     success: true,
-    errCode: outBinds.out_errcode,
+    errCode,
     message:
-      outBinds.out_ErrMsg ||
+      errMsg ||
       "Property Tax Reassessment Application Inserted Successfully.",
-    applicationNumber: outBinds.out_AppliNo,
-    applicationId: outBinds.out_Applid,
+    applicationNumber,
+    applicationId,
   };
 }
 

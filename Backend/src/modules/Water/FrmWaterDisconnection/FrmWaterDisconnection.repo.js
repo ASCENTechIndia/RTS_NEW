@@ -1,118 +1,372 @@
+
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
-function toNullableNumber(value) {
+const DEVANAGARI_TO_ASCII = {
+  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
+};
+
+function normalizeDigits(value) {
+  if (value === undefined || value === null) return "";
+
+  return String(value).replace(
+    /[०-९]/g,
+    (digit) => DEVANAGARI_TO_ASCII[digit]
+  );
+}
+
+function nullableString(value) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
-  const num = Number(value);
-  return Number.isFinite(num) ? num : null;
+
+  return String(value).trim();
 }
 
-function toNullableDate(value) {
+function requiredString(value, fieldName) {
+  const normalized = nullableString(value);
+
+  if (!normalized) {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  return normalized;
+}
+
+function nullableNumber(value, fieldName) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
-  const parsed = new Date(String(value).trim());
-  if (Number.isNaN(parsed.getTime())) return null;
-  return { val: parsed, type: oracledb.DATE };
+
+  const normalized = normalizeDigits(value).trim();
+  const number = Number(normalized);
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${fieldName} must be a valid number`);
+  }
+
+  return number;
 }
 
-/**
- * Call Oracle procedure AORTS_WATERDISCONNECTION_APPLI_INS to insert
- * a Water Disconnection application.
- */
+function requiredNumber(value, fieldName) {
+  const number = nullableNumber(value, fieldName);
+
+  if (number === null) {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  return number;
+}
+
+function nvarchar(value) {
+  const normalized = nullableString(value);
+
+  if (normalized === null) return null;
+
+  return {
+    val: normalized,
+    type: oracledb.DB_TYPE_NVARCHAR,
+  };
+}
+
+function toOracleDate(value, fieldName) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
+  }
+
+  const dateString = String(value).trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+
+  if (!match) {
+    throw new Error(`${fieldName} must be in YYYY-MM-DD format`);
+  }
+
+  const [, year, month, day] = match;
+
+  const date = new Date(
+    Date.UTC(Number(year), Number(month) - 1, Number(day))
+  );
+
+  if (
+    date.getUTCFullYear() !== Number(year) ||
+    date.getUTCMonth() !== Number(month) - 1 ||
+    date.getUTCDate() !== Number(day)
+  ) {
+    throw new Error(`${fieldName} is not a valid date`);
+  }
+
+  return {
+    val: date,
+    type: oracledb.DATE,
+  };
+}
+
+function mapGender(value) {
+  const gender = String(value || "").trim().toUpperCase();
+
+  const genderMap = {
+    MALE: "M",
+    M: "M",
+    FEMALE: "F",
+    F: "F",
+    OTHER: "O",
+    O: "O",
+  };
+
+  const result = genderMap[gender];
+
+  if (!result) {
+    throw new Error("Please select a valid gender");
+  }
+
+  return result;
+}
+
+function mapDeclaration(value) {
+  if (value === true) return "Y";
+  if (value === false) return "N";
+
+  const normalized = String(value ?? "").trim().toUpperCase();
+
+  if (["Y", "YES", "TRUE"].includes(normalized)) return "Y";
+  if (["N", "NO", "FALSE"].includes(normalized)) return "N";
+
+  throw new Error("Invalid declaration value");
+}
+
 async function insertWaterDisconnection(payload) {
-  const declarationAccepted =
-    payload.declarationAccepted === true ||
-    String(payload.declarationAccepted || "").trim().toUpperCase() === "Y"
-      ? "Y"
-      : "N";
+  const disconnectionType = requiredString(
+    payload.disconnectionType,
+    "Disconnection Type"
+  );
+
+  const normalizedType = disconnectionType.toUpperCase();
+
+  if (!["TEMPORARY", "PERMANENT"].includes(normalizedType)) {
+    throw new Error("Disconnection Type must be Temporary or Permanent");
+  }
+
+  const startDate = toOracleDate(
+    requiredString(payload.disconnectionStartDate, "Start Date"),
+    "Start Date"
+  );
 
   const endDate =
-    payload.disconnectionType === "Permanent"
+    normalizedType === "PERMANENT"
       ? null
-      : toNullableDate(payload.disconnectionEndDate);
+      : toOracleDate(
+          requiredString(payload.disconnectionEndDate, "End Date"),
+          "End Date"
+        );
+
+  if (endDate && endDate.val < startDate.val) {
+    throw new Error("End Date cannot be earlier than Start Date");
+  }
+
+  if (normalizedType === "PERMANENT" && nullableString(payload.disconnectionEndDate)) {
+    throw new Error("End Date must be empty for Permanent disconnection");
+  }
+
+  const mobile = requiredNumber(payload.mobile, "Mobile Number");
+
+  if (!/^\d{10}$/.test(String(mobile))) {
+    throw new Error("Mobile Number must be exactly 10 digits");
+  }
+
+  const aadhaar = requiredString(
+    normalizeDigits(payload.ownerAadhaar),
+    "Aadhaar Number"
+  );
+
+  if (!/^\d{12}$/.test(aadhaar)) {
+    throw new Error("Aadhaar Number must be exactly 12 digits");
+  }
+
+  const declaration = mapDeclaration(payload.declarationAccepted);
+
+  if (declaration !== "Y") {
+    throw new Error("Please accept the declaration");
+  }
 
   const sql = `
     BEGIN
-      AORTS_WATERDISCONNECTION_APPLI_INS(
-        :in_ulbid,
-        :in_UserId,
-        :in_AADHAARNO,
-        :in_GENDER,
-        :in_OWNERNAME,
-        :in_OWNERNAME_MAR,
-        :in_MOBILENO,
-        :in_EMAILID,
-        :in_EMAILID_MAR,
-        :in_CONNECTIONNO,
-        :in_CONNECTIONNO_MAR,
-        :in_PROPERTYNO,
-        :in_PROPERTYNO_MAR,
-        :in_ADDRESS,
-        :in_ADDRESS_MAR,
-        :in_DISCONNECTIONTYPE,
-        :in_STARTDATE,
-        :in_ENDDATE,
-        :in_PLUMBERNO,
-        :in_PLUMBERNO_MAR,
-        :in_DECLARATION_ACPT,
-        :in_IPADDRESS,
-        :in_serviceid,
-        :out_errcode,
-        :out_ErrMsg,
-        :out_AppliNo,
-        :out_Applid
+      AORTS.AORTS_WATERDISCONNECTION_APPLI_INS(
+        :IN_ULBID,
+        :IN_USERID,
+        :IN_AADHAARNO,
+        :IN_GENDER,
+        :IN_OWNERNAME,
+        :IN_OWNERNAME_MAR,
+        :IN_MOBILENO,
+        :IN_EMAILID,
+        :IN_EMAILID_MAR,
+        :IN_CONNECTIONNO,
+        :IN_CONNECTIONNO_MAR,
+        :IN_PROPERTYNO,
+        :IN_PROPERTYNO_MAR,
+        :IN_ADDRESS,
+        :IN_ADDRESS_MAR,
+        :IN_DISCONNECTIONTYPE,
+        :IN_STARTDATE,
+        :IN_ENDDATE,
+        :IN_PLUMBERNO,
+        :IN_PLUMBERNO_MAR,
+        :IN_DECLARATION_ACPT,
+        :IN_IPADDRESS,
+        :IN_SERVICEID,
+        :OUT_ERRCODE,
+        :OUT_ERRMSG,
+        :OUT_APPLINO,
+        :OUT_APPLID
       );
     END;
   `;
 
   const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
+    IN_ULBID: {
+      val: requiredNumber(payload.ulbId ?? payload.ulbid, "ULB ID"),
+      type: oracledb.NUMBER,
+    },
 
-    in_AADHAARNO: payload.ownerAadhaar || null,
-    in_GENDER: payload.gender || null,
-    in_OWNERNAME: payload.ownerName || null,
-    in_OWNERNAME_MAR: payload.ownerNameMr || null,
-    in_MOBILENO: toNullableNumber(payload.mobile),
-    in_EMAILID: payload.email || null,
-    in_EMAILID_MAR: payload.emailMr || null,
+    IN_USERID: {
+      val: requiredString(
+        payload.userId ?? payload.submittedBy,
+        "User ID"
+      ),
+      type: oracledb.STRING,
+    },
 
-    in_CONNECTIONNO: payload.waterConnectionNumber || null,
-    in_CONNECTIONNO_MAR: payload.waterConnectionNumberMr || null,
-    in_PROPERTYNO: payload.propertyNumber || null,
-    in_PROPERTYNO_MAR: payload.propertyNumberMr || null,
-    in_ADDRESS: payload.propertyAddress || null,
-    in_ADDRESS_MAR: payload.propertyAddressMr || null,
+    IN_AADHAARNO: {
+      val: aadhaar,
+      type: oracledb.STRING,
+    },
 
-    in_DISCONNECTIONTYPE: payload.disconnectionType || null,
-    in_STARTDATE: toNullableDate(payload.disconnectionStartDate),
-    in_ENDDATE: endDate,
+    IN_GENDER: {
+      val: mapGender(payload.gender),
+      type: oracledb.STRING,
+    },
 
-    in_PLUMBERNO: payload.plumberNumber || null,
-    in_PLUMBERNO_MAR: payload.plumberNumberMr || null,
+    IN_OWNERNAME: {
+      val: requiredString(payload.ownerName, "Owner Name"),
+      type: oracledb.STRING,
+    },
 
-    in_DECLARATION_ACPT: declarationAccepted,
-    in_IPADDRESS: payload.ipAddress || "127.0.0.1",
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5010),
+    IN_OWNERNAME_MAR: nvarchar(
+      requiredString(payload.ownerNameMr, "Owner Name Marathi")
+    ),
 
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+    IN_MOBILENO: {
+      val: mobile,
+      type: oracledb.NUMBER,
+    },
+
+    IN_EMAILID: {
+      val: nullableString(payload.email),
+      type: oracledb.STRING,
+    },
+
+    IN_EMAILID_MAR: nvarchar(payload.emailMr),
+
+    IN_CONNECTIONNO: {
+      val: requiredString(
+        payload.waterConnectionNumber,
+        "Water Connection Number"
+      ),
+      type: oracledb.STRING,
+    },
+
+    IN_CONNECTIONNO_MAR: nvarchar(payload.waterConnectionNumberMr),
+
+    IN_PROPERTYNO: {
+      val: nullableString(payload.propertyNumber),
+      type: oracledb.STRING,
+    },
+
+    IN_PROPERTYNO_MAR: nvarchar(payload.propertyNumberMr),
+
+    IN_ADDRESS: {
+      val: requiredString(payload.propertyAddress, "Property Address"),
+      type: oracledb.STRING,
+    },
+
+    IN_ADDRESS_MAR: nvarchar(
+      requiredString(payload.propertyAddressMr, "Property Address Marathi")
+    ),
+
+    IN_DISCONNECTIONTYPE: {
+      val: normalizedType === "TEMPORARY" ? "Temporary" : "Permanent",
+      type: oracledb.STRING,
+    },
+
+    IN_STARTDATE: startDate,
+    IN_ENDDATE: endDate,
+
+    IN_PLUMBERNO: {
+      val: nullableString(payload.plumberNumber),
+      type: oracledb.STRING,
+    },
+
+    IN_PLUMBERNO_MAR: nvarchar(payload.plumberNumberMr),
+
+    IN_DECLARATION_ACPT: {
+      val: declaration,
+      type: oracledb.STRING,
+    },
+
+    IN_IPADDRESS: {
+      val: nullableString(payload.ipAddress) || "127.0.0.1",
+      type: oracledb.STRING,
+    },
+
+    IN_SERVICEID: {
+      val: requiredNumber(
+        payload.serviceId ?? payload.serviceid,
+        "Service ID"
+      ),
+      type: oracledb.NUMBER,
+    },
+
+    OUT_ERRCODE: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    OUT_ERRMSG: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 4000,
+    },
+
+    OUT_APPLINO: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+
+    OUT_APPLID: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
   };
 
-  const result = await executeProcedureTMC({ sql, binds });
+  console.log("WATER DISCONNECTION PROCEDURE INPUT:", {
+    ...binds,
+    OUT_ERRCODE: "BIND_OUT",
+    OUT_ERRMSG: "BIND_OUT",
+    OUT_APPLINO: "BIND_OUT",
+    OUT_APPLID: "BIND_OUT",
+  });
 
-  if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+  const result = await executeProcedure({ sql, binds });
+
+  if (!result || result.success !== true) {
+    throw new Error(
+      result?.error || "Water Disconnection procedure execution failed"
+    );
   }
 
-  return result.outBinds;
+  return result.outBinds || {};
 }
 
 module.exports = {

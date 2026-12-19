@@ -1,29 +1,28 @@
-
 const repo = require("./FrmDrainageConnection.repo");
 const { AppError } = require("../../../libs/errors");
 
-async function submitDrainageConnectionService(payload) {
-  const outBinds =
-    await repo.insertDrainageConnectionApplication(payload);
+const submitDrainageConnectionService = async (payload) => {
+  const outBinds = await repo.insertDrainageConnectionApplication(payload);
 
-  if (Number(outBinds.OUT_ERRCODE) !== 9999) {
+  const errCode = Number(outBinds.OUT_ERRCODE);
+  const errMsg = outBinds.OUT_ERRMSG;
+  const appliNo = outBinds.OUT_APPLINO;
+  const appliId = outBinds.OUT_APPLID;
+
+  if (errCode !== 9999) {
     throw new AppError(
-      outBinds.OUT_ERRMSG ||
-        "Failed to submit Drainage Connection application",
+      errMsg || "Failed to submit Drainage Connection application",
       400
     );
   }
 
   return {
     success: true,
-    errCode: outBinds.OUT_ERRCODE,
-    message:
-      outBinds.OUT_ERRMSG ||
-      "Drainage Connection application submitted successfully.",
-    applicationNumber: outBinds.OUT_APPLINO,
-    applicationId: outBinds.OUT_APPLID,
+    message: errMsg || "Drainage Connection application submitted successfully",
+    applicationNumber: appliNo,
+    applicationId: appliId,
   };
-}
+};
 
 module.exports = {
   submitDrainageConnectionService,

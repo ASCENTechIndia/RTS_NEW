@@ -1,5 +1,5 @@
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const DEVANAGARI_TO_ASCII = {
   "०": "0",
@@ -146,7 +146,7 @@ async function insertNewWaterConnection(payload) {
     OUT_APPLID: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
   };
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(result.error || "Database procedure execution failed");

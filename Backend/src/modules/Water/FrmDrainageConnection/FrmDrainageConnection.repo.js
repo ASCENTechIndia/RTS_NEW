@@ -1,7 +1,7 @@
-
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
+// Convert Marathi digits into English digits
 const DEVANAGARI_TO_ASCII = {
   "०": "0",
   "१": "1",
@@ -15,38 +15,56 @@ const DEVANAGARI_TO_ASCII = {
   "९": "9",
 };
 
-function normalizeDigits(value) {
-  if (value === undefined || value === null) return "";
+const normalizeDigits = (value) => {
+  if (value === null || value === undefined) return value;
 
-  return String(value).replace(
-    /[०-९]/g,
-    (digit) => DEVANAGARI_TO_ASCII[digit]
-  );
-}
+  return String(value).replace(/[०-९]/g, (digit) => {
+    return DEVANAGARI_TO_ASCII[digit];
+  });
+};
 
-function toNullableNumber(value) {
-  const normalized = normalizeDigits(value).trim();
-
-  if (!normalized) return null;
-
-  const number = Number(normalized);
-
-  return Number.isFinite(number) ? number : null;
-}
-
-function toNvarchar(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+const nullableString = (value) => {
+  if (value === null || value === undefined || value === "") {
     return null;
   }
 
-  return {
-    val: String(value),
-    type: oracledb.DB_TYPE_NVARCHAR,
-  };
-}
+  return String(value).trim();
+};
 
-function mapGender(value) {
-  const genderMap = {
+const nvarchar = (value) => ({
+  val: nullableString(value),
+  type: oracledb.DB_TYPE_NVARCHAR,
+});
+
+const nullableNumber = (value, fieldName) => {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
+  const normalized = normalizeDigits(value);
+  const number = Number(normalized);
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${fieldName} must be a valid number`);
+  }
+
+  return number;
+};
+
+const required = (value, fieldName) => {
+  if (value === null || value === undefined || String(value).trim() === "") {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  return value;
+};
+
+const mapGender = (value) => {
+  const gender = String(value || "")
+    .trim()
+    .toUpperCase();
+
+  const map = {
     MALE: "M",
     M: "M",
     FEMALE: "F",
@@ -55,35 +73,184 @@ function mapGender(value) {
     O: "O",
   };
 
-  return genderMap[String(value || "").trim().toUpperCase()] || null;
-}
+  return required(map[gender], "Valid gender");
+};
 
-function mapBuildingUsage(value) {
-  const usageMap = {
+const mapBuildingUsage = (value) => {
+  const usage = String(value || "")
+    .trim()
+    .toUpperCase();
+
+  const map = {
     RESIDENTIAL: "R",
     R: "R",
     COMMERCIAL: "C",
     C: "C",
   };
 
-  return usageMap[String(value || "").trim().toUpperCase()] || null;
-}
+  return required(map[usage], "Valid building usage");
+};
 
-function mapDeclaration(value) {
-  const normalized = String(value ?? "").trim().toUpperCase();
+const mapDeclaration = (value) => {
+  const declaration = String(value).trim().toUpperCase();
 
-  if (value === true || ["Y", "YES", "TRUE"].includes(normalized)) {
+  if (value === true || ["Y", "YES", "TRUE"].includes(declaration)) {
     return "Y";
   }
 
-  if (value === false || ["N", "NO", "FALSE"].includes(normalized)) {
+  if (value === false || ["N", "NO", "FALSE"].includes(declaration)) {
     return "N";
   }
 
-  return null;
-}
+  throw new Error("Declaration must be accepted");
+};
 
-async function insertDrainageConnectionApplication(payload) {
+const insertDrainageConnectionApplication = async (payload) => {
+  // Aadhaar validation
+  const aadhaarNumber = normalizeDigits(
+    required(payload.aadhaarNumber ?? payload.ownerAadhaar, "Aadhaar number"),
+  );
+
+  if (!/^[0-9]{12}$/.test(String(aadhaarNumber))) {
+    throw new Error("Aadhaar number must contain exactly 12 digits");
+  }
+
+  // Mobile validation
+  const mobileNumber = nullableNumber(
+    required(payload.mobileNumber, "Mobile number"),
+    "Mobile number",
+  );
+
+  if (!/^[0-9]{10}$/.test(String(mobileNumber))) {
+    throw new Error("Mobile number must contain exactly 10 digits");
+  }
+
+  // Oracle procedure binds
+  const binds = {
+    IN_ULBID: {
+      val: nullableNumber(
+        required(payload.ulbId ?? payload.ulbid, "ULB ID"),
+        "ULB ID",
+      ),
+      type: oracledb.NUMBER,
+    },
+
+    IN_USERID: {
+      val: nullableNumber(
+        required(payload.userId ?? payload.submittedBy, "User ID"),
+        "User ID",
+      ),
+      type: oracledb.NUMBER,
+    },
+
+    IN_SERVICEID: {
+      val: nullableNumber(
+        required(payload.serviceId ?? payload.serviceid, "Service ID"),
+        "Service ID",
+      ),
+      type: oracledb.NUMBER,
+    },
+
+    IN_AADHAARNO: {
+      val: String(aadhaarNumber),
+      type: oracledb.STRING,
+    },
+
+    IN_GENDER: {
+      val: mapGender(payload.gender),
+      type: oracledb.STRING,
+    },
+
+    IN_OWNERNAME: {
+      val: required(payload.ownerName, "Owner name"),
+      type: oracledb.STRING,
+    },
+
+    IN_OWNERNAME_MAR: nvarchar(payload.ownerNameMr),
+
+    IN_MOBILENO: {
+      val: mobileNumber,
+      type: oracledb.NUMBER,
+    },
+
+    IN_EMAILID: {
+      val: nullableString(payload.email),
+      type: oracledb.STRING,
+    },
+
+    IN_EMAILID_MAR: nvarchar(payload.emailMr),
+
+    IN_APPROVALNO: {
+      val: nullableString(payload.approvalNumber),
+      type: oracledb.STRING,
+    },
+
+    IN_APPROVALNO_MAR: nvarchar(payload.approvalNumberMr),
+
+    IN_PROPERTYTAXNO: {
+      val: required(payload.propertyTaxNumber, "Property tax number"),
+      type: oracledb.STRING,
+    },
+
+    IN_PROPERTYTAXNO_MAR: nvarchar(payload.propertyTaxNumberMr),
+
+    IN_BUILDINGUSAGE: {
+      val: mapBuildingUsage(payload.buildingUsage),
+      type: oracledb.STRING,
+    },
+
+    IN_PLUMBERNO: {
+      val: nullableString(payload.plumberNumber),
+      type: oracledb.STRING,
+    },
+
+    IN_PLUMBERNO_MAR: nvarchar(payload.plumberNumberMr),
+
+    IN_ADDRESS: {
+      val: required(payload.address, "Address"),
+      type: oracledb.STRING,
+    },
+
+    IN_ADDRESS_MAR: nvarchar(payload.addressMr),
+
+    IN_DIAMETER: {
+      val: nullableNumber(required(payload.diameter, "Diameter"), "Diameter"),
+      type: oracledb.NUMBER,
+    },
+
+    IN_DECLARATION: {
+      val: mapDeclaration(payload.declaration),
+      type: oracledb.STRING,
+    },
+
+    IN_IPADDRESS: {
+      val: nullableString(payload.ipAddress) || "127.0.0.1",
+      type: oracledb.STRING,
+    },
+
+    OUT_ERRCODE: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    OUT_ERRMSG: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 4000,
+    },
+
+    OUT_APPLINO: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 100,
+    },
+
+    OUT_APPLID: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+  };
+
   const sql = `
     BEGIN
       AORTS.AORTS_DRAINAGECONNECTION_APPLI_INS(
@@ -117,108 +284,27 @@ async function insertDrainageConnectionApplication(payload) {
     END;
   `;
 
-  const binds = {
-    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid),
-
-    // Procedure signature specifies NUMBER.
-    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
-
-    IN_SERVICEID: toNullableNumber(
-      payload.serviceId ?? payload.serviceid
-    ),
-
-    IN_AADHAARNO: payload.aadhaarNumber
-      ? normalizeDigits(payload.aadhaarNumber)
-      : null,
-
-    IN_GENDER: mapGender(payload.gender),
-
-    IN_OWNERNAME: payload.ownerName || null,
-    IN_OWNERNAME_MAR: toNvarchar(payload.ownerNameMr),
-
-    IN_MOBILENO: toNullableNumber(payload.mobileNumber),
-
-    IN_EMAILID: payload.email || null,
-    IN_EMAILID_MAR: toNvarchar(payload.emailMr),
-
-    IN_APPROVALNO: payload.approvalNumber || null,
-    IN_APPROVALNO_MAR: toNvarchar(payload.approvalNumberMr),
-
-    IN_PROPERTYTAXNO: payload.propertyTaxNumber || null,
-    IN_PROPERTYTAXNO_MAR: toNvarchar(payload.propertyTaxNumberMr),
-
-    IN_BUILDINGUSAGE: mapBuildingUsage(payload.buildingUsage),
-
-    IN_PLUMBERNO: payload.plumberNumber || null,
-    IN_PLUMBERNO_MAR: toNvarchar(payload.plumberNumberMr),
-
-    IN_ADDRESS: payload.address || null,
-    IN_ADDRESS_MAR: toNvarchar(payload.addressMr),
-
-    IN_DIAMETER: toNullableNumber(payload.diameter),
-
-    IN_DECLARATION: mapDeclaration(payload.declaration),
-
-    IN_IPADDRESS: payload.ipAddress || "127.0.0.1",
-
-    OUT_ERRCODE: {
-      dir: oracledb.BIND_OUT,
-      type: oracledb.NUMBER,
-    },
-
-    OUT_ERRMSG: {
-      dir: oracledb.BIND_OUT,
-      type: oracledb.STRING,
-      maxSize: 4000,
-    },
-
-    OUT_APPLINO: {
-      dir: oracledb.BIND_OUT,
-      type: oracledb.STRING,
-      maxSize: 500,
-    },
-
-    OUT_APPLID: {
-      dir: oracledb.BIND_OUT,
-      type: oracledb.NUMBER,
-    },
-  };
-
-  // Validate required numeric inputs before calling Oracle.
-  const requiredNumbers = [
-    ["IN_ULBID", binds.IN_ULBID],
-    ["IN_USERID", binds.IN_USERID],
-    ["IN_SERVICEID", binds.IN_SERVICEID],
-    ["IN_MOBILENO", binds.IN_MOBILENO],
-    ["IN_DIAMETER", binds.IN_DIAMETER],
-  ];
-
-  const missingNumber = requiredNumbers.find(
-    ([, value]) => value === null
-  );
-
-  if (missingNumber) {
-    throw new Error(`${missingNumber[0]} must be a valid number.`);
-  }
-
-  console.log("DRAINAGE CONNECTION PROCEDURE INPUT:", {
-    ...binds,
-    OUT_ERRCODE: "BIND_OUT",
-    OUT_ERRMSG: "BIND_OUT",
-    OUT_APPLINO: "BIND_OUT",
-    OUT_APPLID: "BIND_OUT",
+  const result = await executeProcedure({
+    sql,
+    binds,
   });
 
-  const result = await executeProcedureTMC({ sql, binds });
+  console.log("DRAINAGE PROCEDURE RESULT:", JSON.stringify(result, null, 2));
 
-  if (!result.success) {
+  if (!result || result.success !== true) {
     throw new Error(
-      result.error || "Drainage Connection procedure execution failed"
+      `Drainage procedure failed: ${
+        result?.error || "Unknown Oracle execution error"
+      }`,
     );
   }
 
-  return result.outBinds;
-}
+  const outBinds = result.outBinds || {};
+
+  console.log("DRAINAGE OUT BINDS:", JSON.stringify(outBinds, null, 2));
+
+  return outBinds;
+};
 
 module.exports = {
   insertDrainageConnectionApplication,

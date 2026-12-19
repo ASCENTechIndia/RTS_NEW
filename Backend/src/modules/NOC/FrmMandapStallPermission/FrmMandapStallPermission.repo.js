@@ -1,5 +1,5 @@
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const ID_TYPE_MAP = {
   AADHAAR: 1,
@@ -150,7 +150,7 @@ async function insertMandapStallPermission(payload) {
     out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
   };
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(result.error || "Database procedure execution failed");

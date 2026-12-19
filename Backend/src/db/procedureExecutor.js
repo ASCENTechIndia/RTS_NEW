@@ -2,7 +2,7 @@ const oracledb = require("oracledb");
 const {  getConnection } = require("../config/db");
 
 
-async function executeProcedureTMC({ sql, binds = {} }) {
+async function executeProcedure({ sql, binds = {} }) {
   let connection;
 
   try {
@@ -32,4 +32,4 @@ async function executeProcedureTMC({ sql, binds = {} }) {
   }
 }
 
-module.exports = {  executeProcedureTMC};
+module.exports = {  executeProcedure};

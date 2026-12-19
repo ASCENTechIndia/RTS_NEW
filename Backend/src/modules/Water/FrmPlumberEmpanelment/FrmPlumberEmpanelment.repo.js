@@ -1,6 +1,6 @@
 
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const DEVANAGARI_TO_ASCII = {
   "०": "0",
@@ -35,7 +35,11 @@ function toNullableNumber(value) {
 }
 
 function toNullableString(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
     return null;
   }
 
@@ -66,31 +70,14 @@ function mapGender(value) {
   return genderMap[String(value || "").trim().toUpperCase()] || null;
 }
 
-function mapDeclaration(value) {
-  const normalized = String(value ?? "").trim().toUpperCase();
+function requiredNumber(value, fieldName) {
+  const number = toNullableNumber(value);
 
-  if (value === true || ["Y", "YES", "TRUE"].includes(normalized)) {
-    return "Y";
+  if (number === null) {
+    throw new Error(`${fieldName} must be a valid number.`);
   }
 
-  if (value === false || ["N", "NO", "FALSE"].includes(normalized)) {
-    return "N";
-  }
-
-  return null;
-}
-
-function toOracleDate(value) {
-  if (!value) return null;
-
-  // Supports YYYY-MM-DD and ISO date strings.
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    throw new Error("Invalid declarationDate. Use YYYY-MM-DD format.");
-  }
-
-  return date;
+  return number;
 }
 
 async function insertPlumberEmpanelmentApplication(payload) {
@@ -115,14 +102,6 @@ async function insertPlumberEmpanelmentApplication(payload) {
         :IN_QUALIFICATIONCERT_MAR,
         :IN_WORKEXPERIENCE,
         :IN_WORKEXPERIENCE_MAR,
-        :IN_AADHAARMOBILE,
-        :IN_OTP_REFNO,
-        :IN_DECLARATION_ACPT,
-        :IN_PLACE,
-        :IN_PLACE_MAR,
-        :IN_DECLARATIONDATE,
-        :IN_SIGNATURE,
-        :IN_SIGNATURE_MAR,
         :IN_IPADDRESS,
         :IN_SERVICEID,
         :OUT_ERRCODE,
@@ -134,79 +113,120 @@ async function insertPlumberEmpanelmentApplication(payload) {
   `;
 
   const binds = {
-    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid),
-    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
-    IN_IDTYPE: toNullableNumber(payload.idType),
-    IN_AADHAAR_MSID: toNullableString(
-      payload.aadhaarMsid ?? payload.aadhaarNumber ?? payload.mahaSarathiId
+    IN_ULBID: requiredNumber(
+      payload.ulbId ?? payload.ulbid,
+      "ULB ID"
     ),
-    IN_GENDER: mapGender(payload.gender),
-    IN_APPLICANTNAME: toNullableString(payload.applicantName),
+
+    IN_USERID: requiredNumber(
+      payload.userId ?? payload.submittedBy,
+      "User ID"
+    ),
+
+    IN_IDTYPE: requiredNumber(
+      payload.idType,
+      "ID Type"
+    ),
+
+    IN_AADHAAR_MSID: {
+      val: toNullableString(
+        payload.aadhaarMsid ??
+        payload.aadhaarNumber ??
+        payload.mahaSarathiId
+      ),
+      type: oracledb.STRING,
+    },
+
+    IN_GENDER: {
+      val: mapGender(payload.gender),
+      type: oracledb.STRING,
+    },
+
+    IN_APPLICANTNAME: {
+      val: toNullableString(payload.applicantName),
+      type: oracledb.STRING,
+    },
+
     IN_APPLICANTNAME_MAR: toNvarchar(payload.applicantNameMr),
-    IN_ADDRESS: toNullableString(payload.address),
+
+    IN_ADDRESS: {
+      val: toNullableString(payload.address),
+      type: oracledb.STRING,
+    },
+
     IN_ADDRESS_MAR: toNvarchar(payload.addressMr),
-    IN_MOBILENO: toNullableNumber(payload.mobileNumber),
-    IN_EMAILID: toNullableString(payload.email),
+
+    IN_MOBILENO: requiredNumber(
+      payload.mobileNumber,
+      "Mobile Number"
+    ),
+
+    IN_EMAILID: {
+      val: toNullableString(payload.email),
+      type: oracledb.STRING,
+    },
+
     IN_EMAILID_MAR: toNvarchar(payload.emailMr),
-    IN_TECHNICALQUAL: toNullableString(payload.technicalQualification),
+
+    IN_TECHNICALQUAL: {
+      val: toNullableString(payload.technicalQualification),
+      type: oracledb.STRING,
+    },
+
     IN_TECHNICALQUAL_MAR: toNvarchar(
       payload.technicalQualificationMr
     ),
-    IN_QUALIFICATIONCERT: toNullableString(
-      payload.qualificationCertificate
-    ),
+
+    IN_QUALIFICATIONCERT: {
+      val: toNullableString(payload.qualificationCertificate),
+      type: oracledb.STRING,
+    },
+
     IN_QUALIFICATIONCERT_MAR: toNvarchar(
       payload.qualificationCertificateMr
     ),
-    IN_WORKEXPERIENCE: toNullableString(payload.workExperience),
-    IN_WORKEXPERIENCE_MAR: toNvarchar(payload.workExperienceMr),
-    IN_AADHAARMOBILE: toNullableNumber(payload.aadhaarMobile),
-    IN_OTP_REFNO: toNullableString(payload.otpReferenceNumber),
-    IN_DECLARATION_ACPT: mapDeclaration(payload.declarationAccepted),
-    IN_PLACE: toNullableString(payload.place),
-    IN_PLACE_MAR: toNvarchar(payload.placeMr),
-    IN_DECLARATIONDATE: toOracleDate(payload.declarationDate),
-    IN_SIGNATURE: toNullableString(payload.signature),
-    IN_SIGNATURE_MAR: toNvarchar(payload.signatureMr),
-    IN_IPADDRESS: toNullableString(payload.ipAddress) || "127.0.0.1",
-    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid),
+
+    IN_WORKEXPERIENCE: {
+      val: toNullableString(payload.workExperience),
+      type: oracledb.STRING,
+    },
+
+    IN_WORKEXPERIENCE_MAR: toNvarchar(
+      payload.workExperienceMr
+    ),
+
+    IN_IPADDRESS: {
+      val: toNullableString(payload.ipAddress) || "127.0.0.1",
+      type: oracledb.STRING,
+    },
+
+    IN_SERVICEID: requiredNumber(
+      payload.serviceId ?? payload.serviceid,
+      "Service ID"
+    ),
 
     OUT_ERRCODE: {
       dir: oracledb.BIND_OUT,
       type: oracledb.NUMBER,
     },
+
     OUT_ERRMSG: {
       dir: oracledb.BIND_OUT,
       type: oracledb.STRING,
       maxSize: 4000,
     },
+
     OUT_APPLINO: {
       dir: oracledb.BIND_OUT,
       type: oracledb.STRING,
       maxSize: 500,
     },
+
     OUT_APPLID: {
       dir: oracledb.BIND_OUT,
       type: oracledb.NUMBER,
     },
   };
-
-  const requiredNumbers = [
-    ["IN_ULBID", binds.IN_ULBID],
-    ["IN_USERID", binds.IN_USERID],
-    ["IN_IDTYPE", binds.IN_IDTYPE],
-    ["IN_MOBILENO", binds.IN_MOBILENO],
-    ["IN_AADHAARMOBILE", binds.IN_AADHAARMOBILE],
-    ["IN_SERVICEID", binds.IN_SERVICEID],
-  ];
-
-  const missingNumber = requiredNumbers.find(
-    ([, value]) => value === null
-  );
-
-  if (missingNumber) {
-    throw new Error(`${missingNumber[0]} must be a valid number.`);
-  }
 
   console.log("PLUMBER EMPANELMENT PROCEDURE INPUT:", {
     ...binds,
@@ -216,7 +236,7 @@ async function insertPlumberEmpanelmentApplication(payload) {
     OUT_APPLID: "BIND_OUT",
   });
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(
