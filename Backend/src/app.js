@@ -65,6 +65,7 @@ app.get("/", (req, res) => res.send("API Running ✅"));
 // routes
 app.use("/api/auth", authRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/app", require("./modules/APP/integrate.routes"));
 
 
 // Property

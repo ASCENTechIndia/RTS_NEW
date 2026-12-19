@@ -29,12 +29,17 @@ import RoadCuttingPermissionForm from "./Pages/NOC/RoadCuttingPermissionForm";
 import MovieShootingPermissionForm from "./Pages/NOC/MovieShootingPermissionForm";
 import TradeLicenseForm from "./Pages/Trade/TradeLicenseForm";
 import PlumberEmpanelmentForm from "./Pages/Water/PlumberEmpanelmentForm";
+import FrmIntegrate from "./Pages/APP/FrmIntegrate";
 
 function HomePage() {
   return <div>Welcome to Employee Portal</div>;
 }
 
 const router = createBrowserRouter([
+  {
+    path: "/FrmIntegrate",
+    element: <FrmIntegrate />,
+  },
   {
     path: "app/frmEmpLogin",
     element: <FrmEmpLogin />,
