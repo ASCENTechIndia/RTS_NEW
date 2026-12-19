@@ -24,9 +24,7 @@ const newWaterConnectionSchema = z
       .enum(["AADHAAR", "MAHASARATHI", "A", "M", "1", "2"])
       .optional()
       .default("AADHAAR"),
-    ownerAadhaar: z
-      .string()
-      .regex(/^\d{12}$/, "Aadhaar must contain exactly 12 digits"),
+    ownerAadhaar: requiredText("Aadhaar Number / MahaSarathi ID", 30),
     ownerAadhaarMr: optionalText,
     ownerName: requiredText("Owner Name", 200),
     ownerNameMr: requiredText("Owner Name in Marathi", 200),
@@ -61,7 +59,7 @@ const newWaterConnectionSchema = z
       (val) => VALID_TAP_SIZES.includes(Number(val)),
       { message: "Tap size must be one of 0.5, 0.75, 1, 1.5, 2" }
     ),
-    plumberNumber: requiredText("Plumber Empanelment Number", 200),
+    plumberNumber: optionalText,
     plumberNumberMr: optionalText,
 
     // Declaration
@@ -69,7 +67,26 @@ const newWaterConnectionSchema = z
       error: "Please accept the declaration",
     }),
   })
-  .passthrough();
+  .passthrough()
+  .superRefine((data, ctx) => {
+    const idType = String(data.identificationType || "AADHAAR").toUpperCase();
+    const idVal = String(data.ownerAadhaar || "").trim();
+    if (["AADHAAR", "A", "1"].includes(idType)) {
+      if (!/^\d{12}$/.test(idVal)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["ownerAadhaar"],
+          message: "Aadhaar must contain exactly 12 digits",
+        });
+      }
+    } else if (!/^[A-Za-z0-9]{6,30}$/.test(idVal)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ownerAadhaar"],
+        message: "Please enter a valid 12-digit Aadhaar Number or MahaSarathi ID",
+      });
+    }
+  });
 
 module.exports = {
   newWaterConnectionSchema,

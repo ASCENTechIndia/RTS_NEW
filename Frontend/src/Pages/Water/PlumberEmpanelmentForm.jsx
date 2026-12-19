@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleWaterFormSubmit } from "@/services/water.service";
 import {
   blockDisallowedKeyDown,
   getFieldHtmlInputMode,
@@ -274,12 +275,16 @@ const SectionHeader = ({ english, marathi }) => (
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const PlumberEmpanelmentForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Plumber Empanelment Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handleWaterFormSubmit({
+      formKey: "plumberEmpanelment",
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -290,7 +295,7 @@ const PlumberEmpanelmentForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => (
+      {({ values, setFieldValue, resetForm, isSubmitting }) => (
         <Form className="w-full">
           <FormValidationObserver />
           <Card className="w-full overflow-hidden">
@@ -603,7 +608,9 @@ const PlumberEmpanelmentForm = () => {
 
               {/* Actions */}
               <div className="flex flex-wrap justify-center gap-3 pt-3">
-                <Button type="submit">Submit</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Submitting..." : "Submit"}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

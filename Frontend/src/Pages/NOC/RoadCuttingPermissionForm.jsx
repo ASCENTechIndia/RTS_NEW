@@ -2,6 +2,8 @@
 import React, { useEffect, useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
 import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleNocFormSubmit } from "@/services/noc.service";
 import {
     blockDisallowedKeyDown,
     getFieldHtmlInputMode,
@@ -426,13 +428,16 @@ const DeclarationPair = ({ english, marathi, number }) => (
 // -------------------- Main Component --------------------
 
 const RoadCuttingPermissionForm = () => {
+    const { user, token, refreshAccessToken } = useAuth();
 
-    const handleSubmit = async (values) => {
-        console.log("Road Cutting Permission Application:", values);
-
-        await Swal.fire({
-            icon: "success",
-            text: "UI validation completed successfully."
+    const handleSubmit = async (values, formikHelpers) => {
+        await handleNocFormSubmit({
+            formKey: "roadCutting",
+            values,
+            formikHelpers,
+            token,
+            refreshAccessToken,
+            user,
         });
     };
 
@@ -480,7 +485,7 @@ const RoadCuttingPermissionForm = () => {
             validate={zodToFormikValidate(roadCuttingValidationSchema)}
             onSubmit={handleSubmit}
         >
-            {({ values, setFieldValue, resetForm }) => (
+            {({ values, setFieldValue, resetForm, isSubmitting }) => (
                 <Form className="w-full">
                     <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
@@ -1128,8 +1133,8 @@ const RoadCuttingPermissionForm = () => {
 
                             {/* BUTTONS */}
                             <div className="flex flex-wrap justify-center gap-3 pt-3">
-                                <Button type="submit">
-                                    Submit
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting ? "Submitting..." : "Submit"}
                                 </Button>
 
                                 <Button

@@ -28,6 +28,7 @@ import PropertyTaxExemptionForm from "./Pages/Property/PropertyTaxExemptionForm"
 import RoadCuttingPermissionForm from "./Pages/NOC/RoadCuttingPermissionForm";
 import MovieShootingPermissionForm from "./Pages/NOC/MovieShootingPermissionForm";
 import TradeLicenseForm from "./Pages/Trade/TradeLicenseForm";
+import TradeLicenseTransferForm from "./Pages/Trade/TradeLicenseTransferForm";
 import PlumberEmpanelmentForm from "./Pages/Water/PlumberEmpanelmentForm";
 
 function HomePage() {
@@ -164,11 +165,9 @@ const router = createBrowserRouter([
             element: <TradeLicenseModificationForm />,
         },
         {
-      path: "/app/TradeLicenseForm",
-        element: <TradeLicenseForm />,
-      },
-
-        // Trade License Transfer route can be added when its component is available.
+            path: "/app/TradeLicenseTransferForm",
+            element: <TradeLicenseTransferForm />,
+        },
 
     ],
 },

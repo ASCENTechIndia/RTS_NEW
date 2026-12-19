@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleNocFormSubmit } from "@/services/noc.service";
 import {
   blockDisallowedKeyDown,
   getFieldHtmlInputMode,
@@ -187,12 +188,16 @@ const SubSectionHeader = ({ english, marathi }) => (
 );
 
 const TreeFellingBranchCuttingForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Tree Felling / Branch Cutting Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handleNocFormSubmit({
+      formKey: "treeBranchCutting",
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -203,7 +208,7 @@ const TreeFellingBranchCuttingForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => {
+      {({ values, setFieldValue, resetForm, isSubmitting }) => {
         const parsedTreeCount = parseInt(values.treesToCut, 10);
         const treeCount =
           !isNaN(parsedTreeCount) && parsedTreeCount > 0
@@ -666,7 +671,9 @@ const TreeFellingBranchCuttingForm = () => {
                 </section>
 
                 <div className="flex flex-wrap justify-center gap-3 pt-3">
-                  <Button type="submit">Submit</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Submitting..." : "Submit"}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

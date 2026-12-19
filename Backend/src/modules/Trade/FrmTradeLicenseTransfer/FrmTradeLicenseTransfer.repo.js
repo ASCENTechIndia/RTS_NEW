@@ -20,6 +20,44 @@ function toNullableNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+function mapCode(value, map) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
+  }
+  const num = Number(value);
+  if (Number.isInteger(num)) return num;
+  return map[String(value).trim().toUpperCase()] ?? null;
+}
+
+function joinDynamicList(payload, directKey, prefix, count) {
+  const direct = toNullableString(payload[directKey]);
+  if (direct) return direct;
+  const n = toNullableNumber(count);
+  if (!n || n <= 0) return null;
+  const items = [];
+  for (let i = 1; i <= n; i++) {
+    const val = toNullableString(payload[`${prefix}${i}`]);
+    if (val) items.push(val);
+  }
+  return items.length ? items.join("$") : null;
+}
+
+const TRANSFER_TYPE_MAP = {
+  "BY INHERITANCE": 1,
+  INHERITANCE: 1,
+  "BY TRANSFER": 2,
+  TRANSFER: 2,
+};
+
+const GENDER_MAP = {
+  MALE: 1,
+  M: 1,
+  FEMALE: 2,
+  F: 2,
+  OTHER: 3,
+  O: 3,
+};
+
 async function insertTradeLicenseTransferApplication(payload) {
   const sql = `
     BEGIN
@@ -49,27 +87,47 @@ async function insertTradeLicenseTransferApplication(payload) {
     END;
   `;
 
+  const rawPartnerCount = toNullableNumber(
+    payload.partnerCount ?? payload.numberOfPartners
+  );
+
   const binds = {
-    IN_APPNO: toNullableString(payload.appNo),
-    IN_ULBID: toNullableNumber(payload.ulbId),
-    IN_CORPID: toNullableNumber(payload.corpId),
-    IN_USERID: toNullableNumber(payload.userId),
+    IN_APPNO: toNullableString(payload.appNo ?? payload.applicationNumber),
+    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
+    IN_CORPID: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
+    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
 
-    IN_TRANSFERTYPE: toNullableNumber(payload.transferType),
-    IN_LICENSENO: toNullableString(payload.licenseNo),
-    IN_OLDHOLDERNAME: toNullableString(payload.oldHolderName),
+    IN_TRANSFERTYPE: mapCode(payload.transferType, TRANSFER_TYPE_MAP),
+    IN_LICENSENO: toNullableString(
+      payload.licenseNo ?? payload.tradeLicenseNumber
+    ),
+    IN_OLDHOLDERNAME: toNullableString(
+      payload.oldHolderName ?? payload.oldLicenseHolderName
+    ),
 
-    IN_IDNUMBER: toNullableString(payload.idNumber),
+    IN_IDNUMBER: toNullableString(payload.idNumber ?? payload.applicantAadhaar),
     IN_APPLICANTNAME: toNullableString(payload.applicantName),
-    IN_GENDER: toNullableNumber(payload.gender),
-    IN_ADDRESS: toNullableString(payload.address),
-    IN_ADDRESS_MR: toNullableString(payload.addressMr),
-    IN_MOBILENO: toNullableString(payload.mobileNumber),
+    IN_GENDER: mapCode(payload.gender, GENDER_MAP),
+    IN_ADDRESS: toNullableString(payload.address ?? payload.applicantAddress),
+    IN_ADDRESS_MR: toNullableString(
+      payload.addressMr ?? payload.applicantAddressMr
+    ),
+    IN_MOBILENO: toNullableString(payload.mobileNumber ?? payload.mobile),
     IN_EMAIL: toNullableString(payload.email),
 
-    IN_PARTNERCOUNT: toNullableNumber(payload.partnerCount),
-    IN_PARTNERNAMES: toNullableString(payload.partnerNames),
-    IN_PARTNERAADHAARS: toNullableString(payload.partnerAadhaars),
+    IN_PARTNERCOUNT: rawPartnerCount ?? 0,
+    IN_PARTNERNAMES: joinDynamicList(
+      payload,
+      "partnerNames",
+      "partnerName_",
+      rawPartnerCount
+    ),
+    IN_PARTNERAADHAARS: joinDynamicList(
+      payload,
+      "partnerAadhaars",
+      "partnerAadhaar_",
+      rawPartnerCount
+    ),
 
     OUT_ERRCODE: {
       dir: oracledb.BIND_OUT,

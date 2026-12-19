@@ -1,7 +1,8 @@
 
 import React, { useRef, useEffect } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleWaterFormSubmit } from "@/services/water.service";
 import {
   blockDisallowedKeyDown,
   getFieldHtmlInputMode,
@@ -249,13 +250,16 @@ const DeclarationRow = ({ english, marathi }) => (
 );
 
 const NewWaterConnectionForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Water Connection Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      title: "Success",
-      text: "Application UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handleWaterFormSubmit({
+      formKey: "newWaterConnection",
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -277,7 +281,7 @@ const NewWaterConnectionForm = () => {
           onSubmit={handleSubmit}
           enableReinitialize
         >
-          {({ values, setFieldValue, resetForm }) => (
+          {({ values, setFieldValue, resetForm, isSubmitting }) => (
             <Form className="space-y-5">
               <FormValidationObserver />
 
@@ -535,8 +539,12 @@ const NewWaterConnectionForm = () => {
 
               {/* BUTTONS */}
               <div className="flex flex-wrap justify-center gap-3 pt-3">
-                <Button type="submit" className="bg-[#083c76] hover:bg-[#062d5a]">
-                  Submit
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="bg-[#083c76] hover:bg-[#062d5a]"
+                >
+                  {isSubmitting ? "Submitting..." : "Submit"}
                 </Button>
 
                 <Button

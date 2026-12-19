@@ -77,7 +77,6 @@ function mapValue(value, mapping) {
 }
 
 async function insertNewPropertyTaxAssessment(payload) {
-  return logPropertyFormInsert("NEW PROPERTY TAX ASSESSMENT", payload);
   const idType = mapValue(payload.identificationType, {
     AADHAAR: "A",
     A: "A",
@@ -162,7 +161,7 @@ async function insertNewPropertyTaxAssessment(payload) {
   `;
 
   const binds = {
-    in_ulbid: toNumber(payload.ulbId ?? payload.ulbid),
+    in_ulbid: toNumber(payload.ulbId ?? payload.ulbid ?? 3),
 
     // Main procedure accepts VARCHAR2.
     // Must contain a numeric user ID because nested procedure expects NUMBER.
@@ -216,7 +215,7 @@ async function insertNewPropertyTaxAssessment(payload) {
 
     in_IPADDRESS: payload.ipAddress || "127.0.0.1",
 
-    in_serviceid: toNumber(payload.serviceId ?? payload.serviceid),
+    in_serviceid: toNumber(payload.serviceId ?? payload.serviceid ?? 5001),
 
     out_errcode: {
       dir: oracledb.BIND_OUT,

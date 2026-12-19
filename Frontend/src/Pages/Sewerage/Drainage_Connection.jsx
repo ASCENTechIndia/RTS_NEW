@@ -1,7 +1,8 @@
 
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleWaterFormSubmit } from "@/services/water.service";
 import {
     blockDisallowedKeyDown,
     drainageConnectionValidationSchema,
@@ -195,13 +196,16 @@ const SectionHeader = ({ english, marathi }) => (
 );
 
 const DrainageConnectionForm = () => {
+    const { user, token, refreshAccessToken } = useAuth();
 
-    const handleSubmit = async (values) => {
-        console.log("Drainage Application:", values);
-
-        Swal.fire({
-            icon: "success",
-            text: "UI validation completed successfully."
+    const handleSubmit = async (values, formikHelpers) => {
+        await handleWaterFormSubmit({
+            formKey: "drainageConnection",
+            values,
+            formikHelpers,
+            token,
+            refreshAccessToken,
+            user,
         });
     };
 
@@ -212,7 +216,7 @@ const DrainageConnectionForm = () => {
             onSubmit={handleSubmit}
             enableReinitialize
         >
-            {({ values, setFieldValue, resetForm }) => (
+            {({ values, setFieldValue, resetForm, isSubmitting }) => (
                 <Form className="w-full">
                     <FormValidationObserver />
                     <Card className="w-full overflow-hidden">
@@ -628,7 +632,9 @@ const DrainageConnectionForm = () => {
                             </section> */}
 
                             <div className="flex flex-wrap justify-center gap-3 pt-3">
-                                <Button type="submit">Submit</Button>
+                                <Button type="submit" disabled={isSubmitting}>
+                                    {isSubmitting ? "Submitting..." : "Submit"}
+                                </Button>
                                 <Button
                                     type="button"
                                     variant="outline"

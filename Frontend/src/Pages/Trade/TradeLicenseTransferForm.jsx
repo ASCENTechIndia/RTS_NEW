@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleTradeFormSubmit } from "@/services/trade.service";
 import {
   blockDisallowedKeyDown,
   getFieldHtmlInputMode,
@@ -284,12 +285,16 @@ const SubSectionHeader = ({ english, marathi }) => (
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const TradeLicenseTransferForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Trade License Transfer Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handleTradeFormSubmit({
+      formKey: "tradeLicenseTransfer",
+      values,
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -300,7 +305,7 @@ const TradeLicenseTransferForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => {
+      {({ values, setFieldValue, resetForm, isSubmitting }) => {
         const parsedPartners = parseInt(values.numberOfPartners, 10);
         const partnerCount =
           !isNaN(parsedPartners) && parsedPartners > 0
@@ -699,7 +704,9 @@ const TradeLicenseTransferForm = () => {
 
                 {/* Actions */}
                 <div className="flex flex-wrap justify-center gap-3 pt-3">
-                  <Button type="submit">Submit</Button>
+                  <Button type="submit" disabled={isSubmitting}>
+                    {isSubmitting ? "Submitting..." : "Submit"}
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"

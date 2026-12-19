@@ -176,8 +176,8 @@ export const DEPARTMENT_CONFIG = [
             createService(
                 "Trade_License_Transfer_Application_Bilingual_English_Marathi",
                 "Trade License Transfer",
-                "",
-                null
+                "/app/TradeLicenseTransferForm",
+                5018
             ),
         ],
     },

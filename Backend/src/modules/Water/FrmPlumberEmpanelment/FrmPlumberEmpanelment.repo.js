@@ -133,19 +133,29 @@ async function insertPlumberEmpanelmentApplication(payload) {
     END;
   `;
 
+  const rawId = toNullableString(
+    payload.aadhaarMsid ??
+      payload.aadhaarNumber ??
+      payload.mahaSarathiId ??
+      payload.aadhaarOrMahaSarathi
+  );
+  const inferredIdType = rawId && /^\d{12}$/.test(normalizeDigits(rawId)) ? 1 : 2;
+
   const binds = {
-    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid),
+    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
     IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
-    IN_IDTYPE: toNullableNumber(payload.idType),
-    IN_AADHAAR_MSID: toNullableString(
-      payload.aadhaarMsid ?? payload.aadhaarNumber ?? payload.mahaSarathiId
-    ),
+    IN_IDTYPE: toNullableNumber(payload.idType) ?? inferredIdType,
+    IN_AADHAAR_MSID: rawId,
     IN_GENDER: mapGender(payload.gender),
-    IN_APPLICANTNAME: toNullableString(payload.applicantName),
-    IN_APPLICANTNAME_MAR: toNvarchar(payload.applicantNameMr),
+    IN_APPLICANTNAME: toNullableString(
+      payload.applicantName ?? payload.applicantFullName
+    ),
+    IN_APPLICANTNAME_MAR: toNvarchar(
+      payload.applicantNameMr ?? payload.applicantFullNameMr
+    ),
     IN_ADDRESS: toNullableString(payload.address),
     IN_ADDRESS_MAR: toNvarchar(payload.addressMr),
-    IN_MOBILENO: toNullableNumber(payload.mobileNumber),
+    IN_MOBILENO: toNullableNumber(payload.mobileNumber ?? payload.mobile),
     IN_EMAILID: toNullableString(payload.email),
     IN_EMAILID_MAR: toNvarchar(payload.emailMr),
     IN_TECHNICALQUAL: toNullableString(payload.technicalQualification),
@@ -160,16 +170,28 @@ async function insertPlumberEmpanelmentApplication(payload) {
     ),
     IN_WORKEXPERIENCE: toNullableString(payload.workExperience),
     IN_WORKEXPERIENCE_MAR: toNvarchar(payload.workExperienceMr),
-    IN_AADHAARMOBILE: toNullableNumber(payload.aadhaarMobile),
-    IN_OTP_REFNO: toNullableString(payload.otpReferenceNumber),
-    IN_DECLARATION_ACPT: mapDeclaration(payload.declarationAccepted),
+    IN_AADHAARMOBILE: toNullableNumber(
+      payload.aadhaarMobile ?? payload.aadhaarLinkedMobile
+    ),
+    IN_OTP_REFNO: toNullableString(
+      payload.otpReferenceNumber ?? payload.otp
+    ),
+    IN_DECLARATION_ACPT: mapDeclaration(
+      payload.declarationAccepted ?? payload.applicantAcceptance
+    ),
     IN_PLACE: toNullableString(payload.place),
     IN_PLACE_MAR: toNvarchar(payload.placeMr),
     IN_DECLARATIONDATE: toOracleDate(payload.declarationDate),
-    IN_SIGNATURE: toNullableString(payload.signature),
-    IN_SIGNATURE_MAR: toNvarchar(payload.signatureMr),
+    IN_SIGNATURE: toNullableString(
+      payload.signature ?? payload.applicantSignature
+    ),
+    IN_SIGNATURE_MAR: toNvarchar(
+      payload.signatureMr ?? payload.applicantSignatureMr
+    ),
     IN_IPADDRESS: toNullableString(payload.ipAddress) || "127.0.0.1",
-    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid),
+    IN_SERVICEID: toNullableNumber(
+      payload.serviceId ?? payload.serviceid ?? 5009
+    ),
 
     OUT_ERRCODE: {
       dir: oracledb.BIND_OUT,

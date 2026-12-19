@@ -34,6 +34,59 @@ function toOracleDate(value) {
   return date;
 }
 
+function mapCode(value, map) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
+  }
+  const num = Number(value);
+  if (Number.isInteger(num)) return num;
+  return map[String(value).trim().toUpperCase()] ?? null;
+}
+
+function joinDynamicList(payload, directKey, prefix, count) {
+  const direct = toNullableString(payload[directKey]);
+  if (direct) return direct;
+  const n = toNullableNumber(count);
+  if (!n || n <= 0) return null;
+  const items = [];
+  for (let i = 1; i <= n; i++) {
+    const val = toNullableString(payload[`${prefix}${i}`]);
+    if (val) items.push(val);
+  }
+  return items.length ? items.join("$") : null;
+}
+
+const APP_TYPE_MAP = {
+  "NEW TRADE LICENSE": 1,
+  NEW: 1,
+  "RENEWAL OF TRADE LICENSE": 2,
+  RENEWAL: 2,
+};
+
+const GENDER_MAP = {
+  MALE: 1,
+  M: 1,
+  FEMALE: 2,
+  F: 2,
+  OTHER: 3,
+  O: 3,
+};
+
+const BUSINESS_TYPE_MAP = {
+  PROPRIETORSHIP: 1,
+  PROPRIETOR: 1,
+  PARTNERSHIP: 2,
+  COMPANY: 3,
+  OTHER: 4,
+};
+
+const SPACE_TYPE_MAP = {
+  SHED: 1,
+  SHOP: 2,
+  GODOWN: 3,
+  OTHER: 4,
+};
+
 async function insertTradeLicenseApplication(payload) {
   const sql = `
     BEGIN
@@ -80,28 +133,43 @@ async function insertTradeLicenseApplication(payload) {
     END;
   `;
 
-  const binds = {
-    IN_APPNO: toNullableString(payload.appNo),
-    IN_ULBID: toNullableNumber(payload.ulbId),
-    IN_CORPID: toNullableNumber(payload.corpId),
-    IN_USERID: toNullableNumber(payload.userId),
-    IN_APPTYPE: toNullableNumber(payload.appType),
+  const rawPartnerCount = toNullableNumber(
+    payload.partnerCount ?? payload.numberOfPartners
+  );
 
-    IN_IDNUMBER: toNullableString(payload.idNumber),
-    IN_GENDER: toNullableNumber(payload.gender),
-    IN_MOBILENO: toNullableString(payload.mobileNumber),
+  const binds = {
+    IN_APPNO: toNullableString(payload.appNo ?? payload.applicationNumber),
+    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
+    IN_CORPID: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
+    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
+    IN_APPTYPE: mapCode(
+      payload.appType ?? payload.applicationType,
+      APP_TYPE_MAP
+    ),
+
+    IN_IDNUMBER: toNullableString(payload.idNumber ?? payload.applicantAadhaar),
+    IN_GENDER: mapCode(payload.gender, GENDER_MAP),
+    IN_MOBILENO: toNullableString(payload.mobileNumber ?? payload.mobile),
     IN_ADDRESS: toNullableString(payload.address),
     IN_ADDRESS_MR: toNullableString(payload.addressMr),
     IN_EMAIL: toNullableString(payload.email),
 
     IN_BUSINESSNAME: toNullableString(payload.businessName),
     IN_BUSINESSNAME_MR: toNullableString(payload.businessNameMr),
-    IN_BUSINESSDETAILS: toNullableString(payload.businessDetails),
-    IN_BUSINESSDETAILS_MR: toNullableString(payload.businessDetailsMr),
-    IN_BUSINESSTYPE: toNullableNumber(payload.businessType),
-    IN_OTHERBUSINESSTYPE: toNullableString(payload.otherBusinessType),
-    IN_SPACETYPE: toNullableNumber(payload.spaceType),
-    IN_OTHERSPACETYPE: toNullableString(payload.otherSpaceType),
+    IN_BUSINESSDETAILS: toNullableString(
+      payload.businessDetails ?? payload.businessNature
+    ),
+    IN_BUSINESSDETAILS_MR: toNullableString(
+      payload.businessDetailsMr ?? payload.businessNatureMr
+    ),
+    IN_BUSINESSTYPE: mapCode(payload.businessType, BUSINESS_TYPE_MAP),
+    IN_OTHERBUSINESSTYPE: toNullableString(
+      payload.otherBusinessType ?? payload.businessTypeOther
+    ),
+    IN_SPACETYPE: mapCode(payload.spaceType, SPACE_TYPE_MAP),
+    IN_OTHERSPACETYPE: toNullableString(
+      payload.otherSpaceType ?? payload.spaceTypeOther
+    ),
 
     IN_LENGTH: toNullableNumber(payload.length),
     IN_LENGTHUNIT: toNullableString(payload.lengthUnit),
@@ -109,17 +177,42 @@ async function insertTradeLicenseApplication(payload) {
     IN_WIDTHUNIT: toNullableString(payload.widthUnit),
     IN_HEIGHT: toNullableNumber(payload.height),
     IN_HEIGHTUNIT: toNullableString(payload.heightUnit),
-    IN_PROPERTYTAXNO: toNullableString(payload.propertyTaxNo),
-    IN_PREMISESADDRESS: toNullableString(payload.premisesAddress),
-    IN_PREMISESADDRESS_MR: toNullableString(payload.premisesAddressMr),
+    IN_PROPERTYTAXNO: toNullableString(
+      payload.propertyTaxNo ?? payload.propertyTaxNumber
+    ),
+    IN_PREMISESADDRESS: toNullableString(
+      payload.premisesAddress ?? payload.businessPremisesAddress
+    ),
+    IN_PREMISESADDRESS_MR: toNullableString(
+      payload.premisesAddressMr ?? payload.businessPremisesAddressMr
+    ),
 
-    IN_PARTNERCOUNT: toNullableNumber(payload.partnerCount),
-    IN_PARTNERNAMES: toNullableString(payload.partnerNames),
-    IN_PARTNERIDS: toNullableString(payload.partnerIds),
-    IN_PARTNERNAMES_MR: toNullableString(payload.partnerNamesMr),
+    IN_PARTNERCOUNT: rawPartnerCount ?? 0,
+    IN_PARTNERNAMES: joinDynamicList(
+      payload,
+      "partnerNames",
+      "partnerName_",
+      rawPartnerCount
+    ),
+    IN_PARTNERIDS: joinDynamicList(
+      payload,
+      "partnerIds",
+      "partnerAadhaar_",
+      rawPartnerCount
+    ),
+    IN_PARTNERNAMES_MR: joinDynamicList(
+      payload,
+      "partnerNamesMr",
+      "partnerNameMr_",
+      rawPartnerCount
+    ),
 
-    IN_EXISTINGLICENSENO: toNullableString(payload.existingLicenseNo),
-    IN_EXISTINGEXPIRYDATE: toOracleDate(payload.existingExpiryDate),
+    IN_EXISTINGLICENSENO: toNullableString(
+      payload.existingLicenseNo ?? payload.existingLicenseNumber
+    ),
+    IN_EXISTINGEXPIRYDATE: toOracleDate(
+      payload.existingExpiryDate ?? payload.existingLicenseExpiryDate
+    ),
 
     OUT_ERRCODE: {
       dir: oracledb.BIND_OUT,

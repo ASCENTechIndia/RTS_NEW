@@ -117,26 +117,28 @@ async function insertDrainageConnectionApplication(payload) {
     END;
   `;
 
+  const rawAadhaar = payload.aadhaarNumber ?? payload.ownerAadhaar;
+  const rawAddress = payload.address ?? payload.drainageAddress;
+  const rawAddressMr = payload.addressMr ?? payload.drainageAddressMr;
+
   const binds = {
-    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid),
+    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
 
     // Procedure signature specifies NUMBER.
     IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
 
     IN_SERVICEID: toNullableNumber(
-      payload.serviceId ?? payload.serviceid
+      payload.serviceId ?? payload.serviceid ?? 513
     ),
 
-    IN_AADHAARNO: payload.aadhaarNumber
-      ? normalizeDigits(payload.aadhaarNumber)
-      : null,
+    IN_AADHAARNO: rawAadhaar ? normalizeDigits(rawAadhaar) : null,
 
     IN_GENDER: mapGender(payload.gender),
 
     IN_OWNERNAME: payload.ownerName || null,
     IN_OWNERNAME_MAR: toNvarchar(payload.ownerNameMr),
 
-    IN_MOBILENO: toNullableNumber(payload.mobileNumber),
+    IN_MOBILENO: toNullableNumber(payload.mobileNumber ?? payload.mobile),
 
     IN_EMAILID: payload.email || null,
     IN_EMAILID_MAR: toNvarchar(payload.emailMr),
@@ -152,12 +154,16 @@ async function insertDrainageConnectionApplication(payload) {
     IN_PLUMBERNO: payload.plumberNumber || null,
     IN_PLUMBERNO_MAR: toNvarchar(payload.plumberNumberMr),
 
-    IN_ADDRESS: payload.address || null,
-    IN_ADDRESS_MAR: toNvarchar(payload.addressMr),
+    IN_ADDRESS: rawAddress || null,
+    IN_ADDRESS_MAR: toNvarchar(rawAddressMr),
 
-    IN_DIAMETER: toNullableNumber(payload.diameter),
+    IN_DIAMETER: toNullableNumber(
+      payload.diameter ?? payload.connectionDiameter
+    ),
 
-    IN_DECLARATION: mapDeclaration(payload.declaration),
+    IN_DECLARATION: mapDeclaration(
+      payload.declaration ?? payload.declarationAccepted
+    ),
 
     IN_IPADDRESS: payload.ipAddress || "127.0.0.1",
 
