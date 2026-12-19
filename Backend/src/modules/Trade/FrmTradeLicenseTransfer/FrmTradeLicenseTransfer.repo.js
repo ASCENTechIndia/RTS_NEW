@@ -181,7 +181,6 @@ async function insertTradeLicenseTransferApplication(payload) {
 
   // Required string validations
   const requiredStrings = [
-    ["IN_APPNO", binds.IN_APPNO],
     ["IN_LICENSENO", binds.IN_LICENSENO],
     ["IN_OLDHOLDERNAME", binds.IN_OLDHOLDERNAME],
     ["IN_IDNUMBER", binds.IN_IDNUMBER],

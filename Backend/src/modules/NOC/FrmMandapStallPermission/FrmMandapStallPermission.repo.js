@@ -125,7 +125,7 @@ async function insertMandapStallPermission(payload) {
     },
 
     in_serviceid: {
-      val: toNumber(payload.serviceId, "Service ID"),
+      val: toNumber(payload.serviceId ?? payload.serviceid ?? 932, "Service ID"),
       type: oracledb.NUMBER,
     },
 
@@ -439,48 +439,6 @@ async function insertMandapStallPermission(payload) {
       );
     END;
   `;
-
-  const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_corpid: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5007),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
-
-    in_IDTYPE: idType,
-    in_IDNUMBER: payload.applicantId || null,
-    in_GENDER: gender,
-    in_APPLICANTNAME: payload.applicantName || null,
-    in_MOBILENO: payload.mobile || null,
-    in_EMAIL: payload.email || null,
-
-    in_ADDRESS: payload.mandapAddress || null,
-    in_ADDRESS_MR: payload.mandapAddressMr || null,
-    in_MAPLINK: payload.googleMapsLink || null,
-    in_PURPOSE: purpose,
-    in_OTHERPURPOSE: payload.otherPurpose || null,
-    in_LENGTH: toNullableNumber(payload.length),
-    in_WIDTH: toNullableNumber(payload.width),
-    in_HEIGHT: toNullableNumber(payload.height),
-    in_EXPECTEDPERSONS: toNullableNumber(payload.expectedPersons),
-    in_STARTDATE: toNullableDate(payload.startDate),
-    in_ENDDATE: toNullableDate(payload.endDate),
-
-    in_ONROAD: onRoad,
-    in_ROADWIDTHPERCENT:
-      onRoad === 1 ? toNullableNumber(payload.roadOccupiedPercentage) : null,
-    in_ROADDIGGING: roadDigging,
-    in_DIGGINGAREA:
-      roadDigging === 1 ? toNullableNumber(payload.roadDiggingArea) : null,
-    in_FLAMMABLE: flammable,
-    in_FIRENOCSTATUS: fireNocStatus,
-
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-  };
 
   const result = await executeProcedure({ sql, binds });
 
