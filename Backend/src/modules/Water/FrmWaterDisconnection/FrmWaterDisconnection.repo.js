@@ -27,8 +27,20 @@ function nullableString(value) {
 function requiredString(value, fieldName) {
   const normalized = nullableString(value);
 
-  if (!normalized) {
+  if (normalized === null) {
     throw new Error(`${fieldName} is required`);
+  }
+
+  return normalized;
+}
+
+function requiredNumericString(value, fieldName) {
+  const normalized = normalizeDigits(
+    requiredString(value, fieldName)
+  );
+
+  if (!/^\d+$/.test(normalized)) {
+    throw new Error(`${fieldName} must contain only digits`);
   }
 
   return normalized;
@@ -59,24 +71,35 @@ function requiredNumber(value, fieldName) {
   return number;
 }
 
-function nvarchar(value) {
-  const normalized = nullableString(value);
-
-  if (normalized === null) return null;
-
+function stringBind(value) {
   return {
-    val: normalized,
+    val: nullableString(value),
+    type: oracledb.STRING,
+  };
+}
+
+function nvarchar(value) {
+  return {
+    val: nullableString(value),
     type: oracledb.DB_TYPE_NVARCHAR,
   };
 }
 
-function toOracleDate(value, fieldName) {
-  if (value === undefined || value === null || String(value).trim() === "") {
-    return null;
+function toOracleDate(value, fieldName, required = false) {
+  const normalized = nullableString(value);
+
+  if (normalized === null) {
+    if (required) {
+      throw new Error(`${fieldName} is required`);
+    }
+
+    return {
+      val: null,
+      type: oracledb.DATE,
+    };
   }
 
-  const dateString = String(value).trim();
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateString);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(normalized);
 
   if (!match) {
     throw new Error(`${fieldName} must be in YYYY-MM-DD format`);
@@ -139,43 +162,52 @@ async function insertWaterDisconnection(payload) {
   const disconnectionType = requiredString(
     payload.disconnectionType,
     "Disconnection Type"
-  );
+  ).toUpperCase();
 
-  const normalizedType = disconnectionType.toUpperCase();
-
-  if (!["TEMPORARY", "PERMANENT"].includes(normalizedType)) {
+  if (!["TEMPORARY", "PERMANENT"].includes(disconnectionType)) {
     throw new Error("Disconnection Type must be Temporary or Permanent");
   }
 
   const startDate = toOracleDate(
-    requiredString(payload.disconnectionStartDate, "Start Date"),
-    "Start Date"
+    payload.disconnectionStartDate,
+    "Start Date",
+    true
   );
 
-  const endDate =
-    normalizedType === "PERMANENT"
-      ? null
-      : toOracleDate(
-          requiredString(payload.disconnectionEndDate, "End Date"),
-          "End Date"
-        );
+  const endDate = toOracleDate(
+    payload.disconnectionEndDate,
+    "End Date",
+    disconnectionType === "TEMPORARY"
+  );
 
-  if (endDate && endDate.val < startDate.val) {
+  if (
+    startDate.val &&
+    endDate.val &&
+    endDate.val < startDate.val
+  ) {
     throw new Error("End Date cannot be earlier than Start Date");
   }
 
-  if (normalizedType === "PERMANENT" && nullableString(payload.disconnectionEndDate)) {
+  if (
+    disconnectionType === "PERMANENT" &&
+    endDate.val !== null
+  ) {
     throw new Error("End Date must be empty for Permanent disconnection");
   }
 
-  const mobile = requiredNumber(payload.mobile, "Mobile Number");
+  const mobileString = requiredNumericString(
+    payload.mobile,
+    "Mobile Number"
+  );
 
-  if (!/^\d{10}$/.test(String(mobile))) {
+  if (!/^\d{10}$/.test(mobileString)) {
     throw new Error("Mobile Number must be exactly 10 digits");
   }
 
-  const aadhaar = requiredString(
-    normalizeDigits(payload.ownerAadhaar),
+  const mobile = Number(mobileString);
+
+  const aadhaar = requiredNumericString(
+    payload.ownerAadhaar,
     "Aadhaar Number"
   );
 
@@ -230,7 +262,7 @@ async function insertWaterDisconnection(payload) {
     },
 
     IN_USERID: {
-      val: requiredString(
+      val: requiredNumericString(
         payload.userId ?? payload.submittedBy,
         "User ID"
       ),
@@ -261,10 +293,7 @@ async function insertWaterDisconnection(payload) {
       type: oracledb.NUMBER,
     },
 
-    IN_EMAILID: {
-      val: nullableString(payload.email),
-      type: oracledb.STRING,
-    },
+    IN_EMAILID: stringBind(payload.email),
 
     IN_EMAILID_MAR: nvarchar(payload.emailMr),
 
@@ -278,10 +307,7 @@ async function insertWaterDisconnection(payload) {
 
     IN_CONNECTIONNO_MAR: nvarchar(payload.waterConnectionNumberMr),
 
-    IN_PROPERTYNO: {
-      val: nullableString(payload.propertyNumber),
-      type: oracledb.STRING,
-    },
+    IN_PROPERTYNO: stringBind(payload.propertyNumber),
 
     IN_PROPERTYNO_MAR: nvarchar(payload.propertyNumberMr),
 
@@ -295,17 +321,15 @@ async function insertWaterDisconnection(payload) {
     ),
 
     IN_DISCONNECTIONTYPE: {
-      val: normalizedType === "TEMPORARY" ? "Temporary" : "Permanent",
+      val: disconnectionType === "TEMPORARY" ? "Temporary" : "Permanent",
       type: oracledb.STRING,
     },
 
     IN_STARTDATE: startDate,
+
     IN_ENDDATE: endDate,
 
-    IN_PLUMBERNO: {
-      val: nullableString(payload.plumberNumber),
-      type: oracledb.STRING,
-    },
+    IN_PLUMBERNO: stringBind(payload.plumberNumber),
 
     IN_PLUMBERNO_MAR: nvarchar(payload.plumberNumberMr),
 

@@ -1,17 +1,11 @@
+
 const oracledb = require("oracledb");
+const { transliterate } = require("transliteration");
 const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const DEVANAGARI_TO_ASCII = {
-  "०": "0",
-  "१": "1",
-  "२": "2",
-  "३": "3",
-  "४": "4",
-  "५": "5",
-  "६": "6",
-  "७": "7",
-  "८": "8",
-  "९": "9",
+  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
 };
 
 const ID_TYPE_MAP = {
@@ -36,50 +30,241 @@ const CONN_PURPOSE_MAP = {
   OTHER: 3,
 };
 
+// Convert Devanagari digits into English digits.
 function normalizeDigits(value) {
   if (value === undefined || value === null) return "";
-  return String(value).replace(/[०-९]/g, (d) => DEVANAGARI_TO_ASCII[d] ?? d);
+
+  return String(value).replace(
+    /[०-९]/g,
+    (digit) => DEVANAGARI_TO_ASCII[digit]
+  );
 }
 
-function toNullableNumber(value) {
+function requiredString(value, fieldName) {
+  const normalized = value == null ? "" : String(value).trim();
+
+  if (!normalized) {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  return normalized;
+}
+
+function nullableString(value) {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
+    return null;
+  }
+
+  return String(value).trim();
+}
+
+// Transliterate Marathi text into ASCII for VARCHAR2 BYTE columns.
+function normalizeMarathiForVarchar(
+  value,
+  maxBytes,
+  fieldName,
+  required = false
+) {
+  const original = nullableString(value);
+
+  if (original === null) {
+    if (required) {
+      throw new Error(`${fieldName} is required`);
+    }
+
+    return null;
+  }
+
+  // First normalize Devanagari digits, then transliterate Marathi text.
+  const normalizedDigits = normalizeDigits(original);
+
+  const asciiText = transliterate(normalizedDigits).trim();
+
+  const byteLength = Buffer.byteLength(asciiText, "utf8");
+
+  if (byteLength > maxBytes) {
+    throw new Error(
+      `${fieldName} exceeds database limit of ${maxBytes} bytes. ` +
+      `Current length: ${byteLength} bytes.`
+    );
+  }
+
+  return asciiText;
+}
+
+function requiredNumber(value, fieldName) {
   const normalized = normalizeDigits(value).trim();
-  if (!normalized) return null;
-  const num = Number(normalized);
-  return Number.isFinite(num) ? num : null;
+
+  if (!normalized) {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  const number = Number(normalized);
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${fieldName} must be a valid number`);
+  }
+
+  return number;
 }
 
-function mapCode(value, map, fallback = null) {
-  const normalized = normalizeDigits(value).trim();
-  if (!normalized) return fallback;
-  const num = Number(normalized);
-  if (Number.isInteger(num)) return num;
-  return map[normalized.toUpperCase()] ?? fallback;
+function mapCode(value, map, fieldName) {
+  const normalized = requiredString(value, fieldName);
+
+  const numericValue = Number(normalizeDigits(normalized));
+
+  if (Number.isInteger(numericValue)) {
+    return numericValue;
+  }
+
+  const mappedValue = map[normalized.toUpperCase()];
+
+  if (mappedValue === undefined) {
+    throw new Error(`Invalid ${fieldName}`);
+  }
+
+  return mappedValue;
 }
 
-/**
- * Call Oracle procedure AORTS_WATERCONNECTION_APPLI_INS to insert
- * a New Water Connection application.
- */
+function nvarchar(value, fieldName, required = false) {
+  const normalized = nullableString(value);
+
+  if (required && normalized === null) {
+    throw new Error(`${fieldName} is required`);
+  }
+
+  return {
+    val: normalized,
+    type: oracledb.DB_TYPE_NVARCHAR,
+  };
+}
+
+function varchar(value) {
+  return {
+    val: nullableString(value),
+    type: oracledb.STRING,
+  };
+}
+
+function mapDeclaration(value) {
+  if (value === true) return "Y";
+
+  const normalized = String(value ?? "").trim().toUpperCase();
+
+  if (["Y", "YES", "TRUE"].includes(normalized)) return "Y";
+
+  if (["N", "NO", "FALSE"].includes(normalized)) return "N";
+
+  throw new Error("Please accept the declaration");
+}
+
 async function insertNewWaterConnection(payload) {
   const idType = mapCode(
-    payload.identificationType ?? payload.idType,
+    payload.identificationType ?? payload.idType ?? "AADHAAR",
     ID_TYPE_MAP,
-    1
+    "Identification Type"
   );
-  const connUsage = mapCode(payload.connectionUsage, CONN_USAGE_MAP);
-  const connPurpose = mapCode(payload.connectionPurpose, CONN_PURPOSE_MAP);
-  const connType = toNullableNumber(payload.connectionType);
-  const tapSize = toNullableNumber(payload.tapSize);
 
-  const declarationAccepted =
-    payload.declarationAccepted === true ||
-    String(payload.declarationAccepted || "").trim().toUpperCase() === "Y"
-      ? "Y"
-      : "N";
+  const connUsage = mapCode(
+    payload.connectionUsage,
+    CONN_USAGE_MAP,
+    "Connection Usage"
+  );
+
+  const connPurpose = mapCode(
+    payload.connectionPurpose,
+    CONN_PURPOSE_MAP,
+    "Connection Purpose"
+  );
+
+  const connType = requiredNumber(
+    payload.connectionType,
+    "Connection Type"
+  );
+
+  const tapSize = requiredNumber(
+    payload.tapSize,
+    "Tap Size"
+  );
+
+  // Mobile number validation.
+  const mobileString = normalizeDigits(
+    requiredString(payload.mobileNumber, "Mobile Number")
+  );
+
+  if (!/^\d{10}$/.test(mobileString)) {
+    throw new Error("Mobile Number must contain exactly 10 digits");
+  }
+
+  // Aadhaar validation.
+  const aadhaar = normalizeDigits(
+    requiredString(payload.ownerAadhaar, "Aadhaar Number")
+  );
+
+  if (!/^\d{12}$/.test(aadhaar)) {
+    throw new Error("Aadhaar Number must contain exactly 12 digits");
+  }
+
+  const declarationAccepted = mapDeclaration(
+    payload.declarationAccepted
+  );
+
+  if (declarationAccepted !== "Y") {
+    throw new Error("Please accept the declaration");
+  }
+
+  // Prepare transliterated Marathi values.
+  const aadhaarMr = normalizeMarathiForVarchar(
+    payload.ownerAadhaarMr,
+    50,
+    "Aadhaar Marathi"
+  );
+
+  const ownerNameMr = normalizeMarathiForVarchar(
+    payload.ownerNameMr,
+    500,
+    "Owner Name Marathi",
+    true
+  );
+
+  const emailMr = normalizeMarathiForVarchar(
+    payload.emailMr,
+    200,
+    "Email Marathi"
+  );
+
+  const mobileMr = normalizeMarathiForVarchar(
+    payload.mobileNumberMr,
+    20,
+    "Mobile Marathi"
+  );
+
+  const propertyNumberMr = normalizeMarathiForVarchar(
+    payload.propertyNumberMr,
+    50,
+    "Property Number Marathi"
+  );
+
+  const propertyAddressMr = normalizeMarathiForVarchar(
+    payload.propertyAddressMr,
+    500,
+    "Property Address Marathi",
+    true
+  );
+
+  const plumberNumberMr = normalizeMarathiForVarchar(
+    payload.plumberNumberMr,
+    50,
+    "Plumber Number Marathi"
+  );
 
   const sql = `
     BEGIN
-      AORTS_WATERCONNECTION_APPLI_INS(
+      AORTS.AORTS_WATERCONNECTION_APPLI_INS(
         :IN_ULBID,
         :IN_USERID,
         :IN_IDTYPE,
@@ -113,46 +298,189 @@ async function insertNewWaterConnection(payload) {
   `;
 
   const binds = {
-    IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    IN_USERID: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
-    IN_IDTYPE: idType,
-    IN_AADHAARNO: payload.ownerAadhaar || null,
-    IN_AADHAARNO_MAR: payload.ownerAadhaarMr || null,
-    IN_OWNERNAME: payload.ownerName || null,
-    IN_OWNERNAME_MAR: payload.ownerNameMr || null,
-    IN_EMAILID: payload.email || null,
-    IN_EMAILID_MAR: payload.emailMr || null,
-    IN_MOBILENO: toNullableNumber(payload.mobileNumber),
-    IN_MOBILENO_MAR: payload.mobileNumberMr || null,
-    IN_PROP_NO: payload.propertyNumber || null,
-    IN_PROP_NO_MAR: payload.propertyNumberMr || null,
-    IN_PROPADDRESS: payload.propertyAddress || null,
-    IN_PROPADDRESS_MAR: payload.propertyAddressMr || null,
-    IN_CONN_USAGE: connUsage,
-    IN_CONN_PURPOSE: connPurpose,
-    IN_CONN_TYPE: connType,
-    IN_TAPSIZE: tapSize,
-    IN_PLBRENROL_NO: payload.plumberNumber || null,
-    IN_PLBRENROL_NO_MAR: payload.plumberNumberMr || null,
-    IN_DECLARATION_ACPT: declarationAccepted,
-    IN_IPADDRESS: payload.ipAddress || "127.0.0.1",
-    IN_SERVICEID: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5008),
+    IN_ULBID: {
+      val: requiredNumber(
+        payload.ulbId ?? payload.ulbid,
+        "ULB ID"
+      ),
+      type: oracledb.NUMBER,
+    },
 
-    OUT_ERRCODE: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    OUT_ERRMSG: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    OUT_APPLINO: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    OUT_APPLID: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+    IN_USERID: {
+      val: requiredString(
+        payload.userId ?? payload.submittedBy,
+        "User ID"
+      ),
+      type: oracledb.STRING,
+    },
+
+    IN_IDTYPE: {
+      val: idType,
+      type: oracledb.NUMBER,
+    },
+
+    IN_AADHAARNO: {
+      val: aadhaar,
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: NVARCHAR2
+    IN_AADHAARNO_MAR: {
+      val: aadhaarMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_OWNERNAME: {
+      val: requiredString(payload.ownerName, "Owner Name"),
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: NVARCHAR2
+    IN_OWNERNAME_MAR: {
+      val: ownerNameMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_EMAILID: varchar(payload.email),
+
+    // Procedure signature: NVARCHAR2
+    IN_EMAILID_MAR: {
+      val: emailMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_MOBILENO: {
+      val: Number(mobileString),
+      type: oracledb.NUMBER,
+    },
+
+    // Procedure signature: VARCHAR2
+    IN_MOBILENO_MAR: {
+      val: mobileMr,
+      type: oracledb.STRING,
+    },
+
+    IN_PROP_NO: {
+      val: requiredString(
+        payload.propertyNumber,
+        "Property Number"
+      ),
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: NVARCHAR2
+    IN_PROP_NO_MAR: {
+      val: propertyNumberMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_PROPADDRESS: {
+      val: requiredString(
+        payload.propertyAddress,
+        "Property Address"
+      ),
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: NVARCHAR2
+    IN_PROPADDRESS_MAR: {
+      val: propertyAddressMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_CONN_USAGE: {
+      val: connUsage,
+      type: oracledb.NUMBER,
+    },
+
+    IN_CONN_PURPOSE: {
+      val: connPurpose,
+      type: oracledb.NUMBER,
+    },
+
+    IN_CONN_TYPE: {
+      val: connType,
+      type: oracledb.NUMBER,
+    },
+
+    IN_TAPSIZE: {
+      val: tapSize,
+      type: oracledb.NUMBER,
+    },
+
+    IN_PLBRENROL_NO: {
+      val: requiredString(
+        payload.plumberNumber,
+        "Plumber Empanelment Number"
+      ),
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: NVARCHAR2
+    IN_PLBRENROL_NO_MAR: {
+      val: plumberNumberMr,
+      type: oracledb.DB_TYPE_NVARCHAR,
+    },
+
+    IN_DECLARATION_ACPT: {
+      val: declarationAccepted,
+      type: oracledb.STRING,
+    },
+
+    IN_IPADDRESS: {
+      val: nullableString(payload.ipAddress) || "127.0.0.1",
+      type: oracledb.STRING,
+    },
+
+    IN_SERVICEID: {
+      val: requiredNumber(
+        payload.serviceId ?? payload.serviceid,
+        "Service ID"
+      ),
+      type: oracledb.NUMBER,
+    },
+
+    OUT_ERRCODE: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    OUT_ERRMSG: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 4000,
+    },
+
+    OUT_APPLINO: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+
+    OUT_APPLID: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
   };
+
+  console.log("NEW WATER CONNECTION PROCEDURE INPUT:", {
+    ...binds,
+    OUT_ERRCODE: "BIND_OUT",
+    OUT_ERRMSG: "BIND_OUT",
+    OUT_APPLINO: "BIND_OUT",
+    OUT_APPLID: "BIND_OUT",
+  });
 
   const result = await executeProcedure({ sql, binds });
 
-  if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+  if (!result || result.success !== true) {
+    throw new Error(
+      result?.error ||
+      "New Water Connection procedure execution failed"
+    );
   }
 
-  return result.outBinds;
+  return result.outBinds || {};
 }
 
 module.exports = {

@@ -3,7 +3,11 @@ const oracledb = require("oracledb");
 const { executeProcedure } = require("../../../db/procedureExecutor");
 
 function toNullableString(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
     return null;
   }
 
@@ -11,7 +15,11 @@ function toNullableString(value) {
 }
 
 function toNullableNumber(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
     return null;
   }
 
@@ -75,22 +83,26 @@ async function insertTradeLicenseTransferApplication(payload) {
       dir: oracledb.BIND_OUT,
       type: oracledb.NUMBER,
     },
+
     OUT_ERRMSG: {
       dir: oracledb.BIND_OUT,
       type: oracledb.STRING,
       maxSize: 4000,
     },
+
     OUT_APPLINO: {
       dir: oracledb.BIND_OUT,
       type: oracledb.STRING,
       maxSize: 500,
     },
+
     OUT_APPLID: {
       dir: oracledb.BIND_OUT,
       type: oracledb.NUMBER,
     },
   };
 
+  // Required number validations
   const requiredNumbers = [
     ["IN_ULBID", binds.IN_ULBID],
     ["IN_USERID", binds.IN_USERID],
@@ -104,7 +116,64 @@ async function insertTradeLicenseTransferApplication(payload) {
   );
 
   if (missingNumber) {
-    throw new Error(`${missingNumber[0]} must be a valid number.`);
+    throw new Error(
+      `${missingNumber[0]} must be a valid number.`
+    );
+  }
+
+  // Required string validations
+  const requiredStrings = [
+    ["IN_APPNO", binds.IN_APPNO],
+    ["IN_LICENSENO", binds.IN_LICENSENO],
+    ["IN_OLDHOLDERNAME", binds.IN_OLDHOLDERNAME],
+    ["IN_IDNUMBER", binds.IN_IDNUMBER],
+    ["IN_APPLICANTNAME", binds.IN_APPLICANTNAME],
+    ["IN_ADDRESS", binds.IN_ADDRESS],
+    ["IN_MOBILENO", binds.IN_MOBILENO],
+    ["IN_PARTNERNAMES", binds.IN_PARTNERNAMES],
+    ["IN_PARTNERAADHAARS", binds.IN_PARTNERAADHAARS],
+  ];
+
+  const missingString = requiredStrings.find(
+    ([, value]) => value === null
+  );
+
+  if (missingString) {
+    throw new Error(
+      `${missingString[0]} is required.`
+    );
+  }
+
+  if (![1, 2].includes(binds.IN_TRANSFERTYPE)) {
+    throw new Error("Invalid transferType. Allowed values: 1, 2.");
+  }
+
+  if (![1, 2, 3].includes(binds.IN_GENDER)) {
+    throw new Error("Invalid gender. Allowed values: 1, 2, 3.");
+  }
+
+  if (binds.IN_PARTNERCOUNT <= 0) {
+    throw new Error("partnerCount must be greater than zero.");
+  }
+
+  // Partner list count validation
+  const names = binds.IN_PARTNERNAMES.split("$");
+  const aadhaars = binds.IN_PARTNERAADHAARS.split("$");
+
+  if (
+    names.some((name) => !name.trim()) ||
+    aadhaars.some((aadhaar) => !aadhaar.trim())
+  ) {
+    throw new Error("Partner details contain empty entries.");
+  }
+
+  if (
+    names.length !== binds.IN_PARTNERCOUNT ||
+    aadhaars.length !== binds.IN_PARTNERCOUNT
+  ) {
+    throw new Error(
+      "Partner names and Aadhaar count must match partnerCount."
+    );
   }
 
   console.log("TRADE LICENSE TRANSFER PROCEDURE INPUT:", {
@@ -118,10 +187,18 @@ async function insertTradeLicenseTransferApplication(payload) {
   const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
+    console.error("TRADE LICENSE TRANSFER ORACLE ERROR:", result.error);
+
     throw new Error(
-      result.error || "Trade License Transfer procedure execution failed"
+      result.error ||
+      "Trade License Transfer procedure execution failed."
     );
   }
+
+  console.log(
+    "TRADE LICENSE TRANSFER PROCEDURE OUTPUT:",
+    result.outBinds
+  );
 
   return result.outBinds;
 }

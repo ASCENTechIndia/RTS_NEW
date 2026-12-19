@@ -5,13 +5,20 @@ const service = require("./FrmRoadCuttingPermission.service");
 const submitRoadCuttingPermission = asyncHandler(async (req, res) => {
   const payload = {
     ...req.body,
-    ulbId: req.body.ulbId || req.body.ulbid || req.user?.ulbId,
-    corpId: req.body.corpId || req.body.corpid || req.user?.corpId,
-    userId: req.user?.id || req.user?.userId || req.body.userId,
-    submittedBy: req.user?.id || null,
+
+    ulbId: req.body.ulbId ?? req.body.ulbid ?? req.user?.ulbId,
+    corpId: req.body.corpId ?? req.body.corpid ?? req.user?.corpId,
+    serviceId: req.body.serviceId ?? req.body.serviceid ?? 5015,
+
+    userId:
+      req.user?.id ??
+      req.user?.userId ??
+      req.body.userId ??
+      req.body.submittedBy,
   };
 
-  const result = await service.submitRoadCuttingPermissionService(payload);
+  const result =
+    await service.submitRoadCuttingPermissionService(payload);
 
   return ok(
     res,

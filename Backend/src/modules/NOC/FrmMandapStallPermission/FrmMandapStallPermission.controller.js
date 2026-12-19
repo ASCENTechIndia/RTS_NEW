@@ -1,23 +1,44 @@
+
 const asyncHandler = require("../../../libs/asyncHandler");
 const { ok } = require("../../../libs/response");
+
 const service = require("./FrmMandapStallPermission.service");
 
 const submitMandapStallPermission = asyncHandler(async (req, res) => {
+  const body = req.body || {};
+
   const payload = {
-    ...req.body,
-    ulbId: req.body.ulbId || req.body.ulbid || req.user?.ulbId,
-    corpId: req.body.corpId || req.body.corpid || req.user?.corpId,
-    userId: req.user?.id || req.user?.userId || req.body.userId,
-    submittedBy: req.user?.id || null,
+    ...body,
+
+    ulbId:
+      body.ulbId ??
+      body.ulbid ??
+      req.user?.ulbId,
+
+    corpId:
+      body.corpId ??
+      body.corpid ??
+      req.user?.corpId,
+
+    serviceId:
+      body.serviceId ??
+      body.serviceid,
+
+    userId:
+      req.user?.id ??
+      req.user?.userId ??
+      body.userId ??
+      body.submittedBy,
   };
 
-  const result = await service.submitMandapStallPermissionService(payload);
+  const result =
+    await service.submitMandapStallPermissionService(payload);
 
   return ok(
     res,
     result,
     result.message ||
-      "Mandap / Stall Permission application submitted successfully"
+      "Mandap / Stall Permission application submitted successfully."
   );
 });
 

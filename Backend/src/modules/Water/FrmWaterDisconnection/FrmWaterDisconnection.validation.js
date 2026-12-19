@@ -13,8 +13,8 @@ const normalizeDigits = (value) =>
   );
 
 const optionalText = z.preprocess(
-  (value) => value == null ? "" : String(value),
-  z.string().trim().max(5000, "Maximum 5000 characters allowed").default("")
+  (value) => value == null ? "" : String(value).trim(),
+  z.string().max(5000, "Maximum 5000 characters allowed")
 );
 
 const requiredText = (fieldName, maxLength = 5000) =>
@@ -24,6 +24,11 @@ const requiredText = (fieldName, maxLength = 5000) =>
       .min(1, `${fieldName} is required`)
       .max(maxLength, `${fieldName} is too long`)
   );
+
+const optionalId = z.union([
+  z.string().trim().min(1),
+  z.number().finite(),
+]).optional();
 
 const dateString = (fieldName, required = false) =>
   z.preprocess(
@@ -77,12 +82,12 @@ const frmWaterDisconnectionSchema = z
     ulbName: optionalText,
     ulbNameMr: optionalText,
 
-    // IDs - may also be supplied by authenticated middleware
-    ulbId: z.union([z.string(), z.number()]).optional(),
-    userId: z.union([z.string(), z.number()]).optional(),
-    serviceId: z.union([z.string(), z.number()]).optional(),
+    // IDs (can be supplied by auth middleware)
+    ulbId: optionalId,
+    userId: optionalId,
+    serviceId: optionalId,
 
-    // A. Owner Details
+    // Owner Details
     ownerAadhaar: z.preprocess(
       normalizeDigits,
       z.string().regex(
@@ -95,23 +100,13 @@ const frmWaterDisconnectionSchema = z
 
     gender: z.enum(
       ["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O"],
-      { error: "Please select Gender" }
+      { error: "Please select a valid Gender" }
     ),
 
     genderMr: optionalText,
 
     ownerName: requiredText("Owner Name", 200),
     ownerNameMr: requiredText("Owner Name in Marathi", 200),
-
-    email: z.preprocess(
-      (value) => value == null ? "" : String(value).trim(),
-      z.union([
-        z.literal(""),
-        z.string().email("Please enter a valid email address"),
-      ])
-    ),
-
-    emailMr: optionalText,
 
     mobile: z.preprocess(
       normalizeDigits,
@@ -123,7 +118,17 @@ const frmWaterDisconnectionSchema = z
 
     mobileMr: optionalText,
 
-    // B. Water Connection & Property Details
+    email: z.preprocess(
+      (value) => value == null ? "" : String(value).trim(),
+      z.union([
+        z.literal(""),
+        z.string().email("Please enter a valid email address"),
+      ])
+    ),
+
+    emailMr: optionalText,
+
+    // Water Connection & Property Details
     waterConnectionNumber: requiredText(
       "Water Connection Number",
       200
@@ -161,10 +166,12 @@ const frmWaterDisconnectionSchema = z
     plumberNumber: optionalText,
     plumberNumberMr: optionalText,
 
-    // C. Declaration
+    // Declaration
     declarationAccepted: z.literal(true, {
-      error: "Declaration must be accepted",
+      error: "Please accept the declaration",
     }),
+
+    ipAddress: optionalText,
   })
   .passthrough()
   .superRefine((data, ctx) => {
@@ -184,6 +191,17 @@ const frmWaterDisconnectionSchema = z
           message: "End Date cannot be earlier than Start Date",
         });
       }
+    }
+
+    if (
+      data.disconnectionType === "Permanent" &&
+      data.disconnectionEndDate
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["disconnectionEndDate"],
+        message: "End Date must be empty for Permanent disconnection",
+      });
     }
   });
 
