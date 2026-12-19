@@ -1,0 +1,30 @@
+
+const repo = require("./FrmPlumberEmpanelment.repo");
+const { AppError } = require("../../../libs/errors");
+
+async function submitPlumberEmpanelmentService(payload) {
+  const outBinds =
+    await repo.insertPlumberEmpanelmentApplication(payload);
+
+  if (Number(outBinds.OUT_ERRCODE) !== 9999) {
+    throw new AppError(
+      outBinds.OUT_ERRMSG ||
+        "Failed to submit Plumber Empanelment application",
+      400
+    );
+  }
+
+  return {
+    success: true,
+    errCode: outBinds.OUT_ERRCODE,
+    message:
+      outBinds.OUT_ERRMSG ||
+      "Plumber Empanelment application submitted successfully.",
+    applicationNumber: outBinds.OUT_APPLINO,
+    applicationId: outBinds.OUT_APPLID,
+  };
+}
+
+module.exports = {
+  submitPlumberEmpanelmentService,
+};

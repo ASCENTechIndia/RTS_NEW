@@ -1,11 +1,11 @@
 const express = require("express");
-const {  getConnectionTMC } = require("../config/db");
+const {  getConnection } = require("../config/db");
 
 const router = express.Router();
 
 router.get("/health", async (req, res) => {
   try {
-    const conn = await getConnectionTMC();
+    const conn = await getConnection();
 
     const result = await conn.execute(`SELECT SYSDATE FROM DUAL`);
 

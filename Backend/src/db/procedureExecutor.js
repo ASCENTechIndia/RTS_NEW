@@ -1,12 +1,12 @@
 const oracledb = require("oracledb");
-const {  getConnectionTMC } = require("../config/db");
+const {  getConnection } = require("../config/db");
 
 
 async function executeProcedureTMC({ sql, binds = {} }) {
   let connection;
 
   try {
-    connection = await getConnectionTMC();
+    connection = await getConnection();
 
     const start = Date.now();
 

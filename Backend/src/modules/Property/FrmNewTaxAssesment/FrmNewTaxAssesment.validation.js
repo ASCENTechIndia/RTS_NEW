@@ -19,6 +19,20 @@ const requiredText = (fieldName, maxLength = 5000) =>
 
 const newPropertyTaxAssessmentSchema = z
   .object({
+    // Context / User Details
+    ulbId: z.union([z.string(), z.number()]).optional(),
+    serviceId: z.union([z.string(), z.number()]).optional(),
+    userId: z
+      .union([z.string(), z.number()])
+      .optional()
+      .refine(
+        (val) =>
+          val === undefined ||
+          String(val).trim() === "" ||
+          /^\d+$/.test(String(val).trim()),
+        "userId must be a numeric ID (e.g. 1)"
+      ),
+
     // Application Details
     applicationNumber: optionalText,
     applicationDate: z.string().optional().default(""),

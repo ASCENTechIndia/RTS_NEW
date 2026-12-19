@@ -89,17 +89,21 @@ app.use("/api/PropertyOwnershipTransfer", require("./modules/Property/PropertyOw
 app.use("/api/PropertyTaxExemption", require("./modules/Property/PropertyTaxExemption/PropertyTaxExemption.routes"));
 app.use("/api/PropertyTaxReassessment", require("./modules/Property/PropertyTaxReassessment/PropertyTaxReassessment.routes"));
 app.use("/api/UnoccupiedPropertyTaxExemption", require("./modules/Property/UnoccupiedPropertyTaxExemption/UnoccupiedPropertyTaxExemption.routes"));
-
+app.use("api//FrmDrainageConnection", require("./modules/Water/FrmDrainageConnection/FrmDrainageConnection.route.js"))
 // Water
 app.use("/api/NewWaterConnection", require("./modules/Water/NewWaterConnection/NewWaterConnection.routes"));
 app.use("/api/WaterReconnection", require("./modules/Water/WaterReconnection/WaterReconnection.routes"));
-app.use("/api/FrmWaterDisconnection", require("./modules/Water/FrmWaterDisconnection/FrmWaterDisconnection.routes"));
-
+app.use("/api/FrmWaterDisconnection", require("./modules/Water/FrmWaterDisconnection/FrmWaterDisconnection.routes.js"))
+app.use("/api/FrmDrainageConnection", require("./modules/Water/FrmDrainageConnection/FrmDrainageConnection.route.js"));
+app.use("/api/FrmPlumberEmpanelment", require("./modules/Water/FrmPlumberEmpanelment/FrmPlumberEmpanelment.route.js"))
 // NOC
 app.use("/api/FrmRoadCuttingPermission", require("./modules/NOC/FrmRoadCuttingPermission/FrmRoadCuttingPermission.routes"));
 app.use("/api/FrmMandapStallPermission", require("./modules/NOC/FrmMandapStallPermission/FrmMandapStallPermission.routes"));
 app.use("/api/FrmTreeBranchCutting", require("./modules/NOC/FrmTreeBranchCutting/FrmTreeBranchCutting.routes"));
 
+// Trade 
+app.use("/api/FrmTradeLicense", require("./modules/Trade/FrmTradeLicense/FrmTradeLicense.route.js"))
+app.use("/api/FrmTradeLicenseTransfer", require("./modules/Trade/FrmTradeLicenseTransfer/FrmTradeLicenseTransfer.route.js"))
 
 app.use(errorMiddleware);
 

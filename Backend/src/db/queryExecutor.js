@@ -1,5 +1,5 @@
 const oracledb = require("oracledb");
-const { getConnectionTMC } = require("../config/db");
+const { getConnection } = require("../config/db");
 
 /**
  * Generic query executor (Oracle)
@@ -9,11 +9,11 @@ const { getConnectionTMC } = require("../config/db");
  */
 
 
-async function executeQueryTMC(sql, binds = {}, options = {}) {
+async function executeQuery(sql, binds = {}, options = {}) {
   let connection;
 
   try {
-    connection = await getConnectionTMC();
+    connection = await getConnection();
 
     const start = Date.now();
 
@@ -51,4 +51,4 @@ async function executeQueryTMC(sql, binds = {}, options = {}) {
   }
 }
 
-module.exports = { executeQueryTMC};
+module.exports = { executeQuery};
