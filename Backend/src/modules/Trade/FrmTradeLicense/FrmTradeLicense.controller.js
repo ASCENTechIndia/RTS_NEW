@@ -4,6 +4,9 @@ const { ok } = require("../../../libs/response");
 
 const service = require("./FrmTradeLicense.service");
 
+const firstNonEmpty = (...vals) =>
+  vals.find((v) => v !== undefined && v !== null && String(v).trim() !== "");
+
 const submitTradeLicense = asyncHandler(async (req, res) => {
   const payload = {
     ...req.body,
@@ -17,19 +20,17 @@ const submitTradeLicense = asyncHandler(async (req, res) => {
 
     mobileNumber: req.body.mobile ?? req.body.mobileNumber,
 
-    ulbId:
-      req.body.ulbId ??
-      req.body.ulbid ??
-      req.user?.ulbId,
+    ulbId: firstNonEmpty(req.body.ulbId, req.body.ulbid, req.user?.ulbId, 3),
 
-    corpId:
-      req.body.corpId ??
-      req.user?.corpId,
+    corpId: firstNonEmpty(req.body.corpId, req.body.corpid, req.user?.corpId, 0),
 
-    userId:
-      req.user?.id ??
-      req.user?.userId ??
+    userId: firstNonEmpty(
+      req.user?.id,
+      req.user?.userId,
       req.body.userId,
+      req.body.submittedBy,
+      0
+    ),
   };
 
   const result = await service.submitTradeLicenseService(payload);

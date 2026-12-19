@@ -234,7 +234,10 @@ const RadioPair = ({
               type="radio"
               name={nameEn}
               checked={values[nameEn] === value}
-              onChange={() => setFieldValue(nameEn, value)}
+              onChange={() => {
+                setFieldValue(nameEn, value);
+                if (nameMr) setFieldValue(nameMr, value);
+              }}
             />
             {en}
           </label>
@@ -253,8 +256,11 @@ const RadioPair = ({
             <input
               type="radio"
               name={nameMr}
-              checked={values[nameMr] === value}
-              onChange={() => setFieldValue(nameMr, value)}
+              checked={(values[nameMr] || values[nameEn]) === value}
+              onChange={() => {
+                setFieldValue(nameEn, value);
+                if (nameMr) setFieldValue(nameMr, value);
+              }}
             />
             {mr}
           </label>
@@ -347,6 +353,7 @@ const TradeLicenseTransferForm = () => {
                       nameMr="applicationNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
+                      placeholder="Auto-generated upon submit"
                       disabled
                       translit="none"
                     />
@@ -435,7 +442,7 @@ const TradeLicenseTransferForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      maxLength={12}
+                      maxLength={30}
                       inputRule="mixed"
                       translit="none"
                     />
@@ -561,7 +568,7 @@ const TradeLicenseTransferForm = () => {
                               values={values}
                               setFieldValue={setFieldValue}
                               required
-                              maxLength={12}
+                              maxLength={30}
                               translit="none"
                             />
                           </React.Fragment>

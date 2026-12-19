@@ -351,7 +351,10 @@ const RadioPair = ({
               type="radio"
               name={nameEn}
               checked={values[nameEn] === value}
-              onChange={() => setFieldValue(nameEn, value)}
+              onChange={() => {
+                setFieldValue(nameEn, value);
+                if (nameMr) setFieldValue(nameMr, value);
+              }}
             />
             {en}
           </label>
@@ -370,8 +373,11 @@ const RadioPair = ({
             <input
               type="radio"
               name={nameMr}
-              checked={values[nameMr] === value}
-              onChange={() => setFieldValue(nameMr, value)}
+              checked={(values[nameMr] || values[nameEn]) === value}
+              onChange={() => {
+                setFieldValue(nameEn, value);
+                if (nameMr) setFieldValue(nameMr, value);
+              }}
             />
             {mr}
           </label>
@@ -429,7 +435,10 @@ const DimensionRow = ({
             <select
               name={unitName}
               value={values[unitName] || ""}
-              onChange={(e) => setFieldValue(unitName, e.target.value)}
+              onChange={(e) => {
+                setFieldValue(unitName, e.target.value);
+                if (unitNameMr) setFieldValue(unitNameMr, e.target.value);
+              }}
               onBlur={() => setFieldTouched(unitName, true)}
               className={`flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${unitErrorClass}`}
             >
@@ -465,8 +474,11 @@ const DimensionRow = ({
       <div className="w-32 space-y-2">
         <Label className="font-medium">एकक</Label>
         <select
-          value={values[unitNameMr] || ""}
-          onChange={(e) => setFieldValue(unitNameMr, e.target.value)}
+          value={values[unitNameMr] || values[unitName] || ""}
+          onChange={(e) => {
+            setFieldValue(unitNameMr, e.target.value);
+            if (unitName) setFieldValue(unitName, e.target.value);
+          }}
           className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <option value="">निवडा</option>
@@ -548,6 +560,61 @@ const TradeLicenseForm = () => {
               <CardContent className="space-y-6 p-4 sm:p-5">
 
                 {/* ---------------------------------------------------- */}
+                {/* APPLICATION DETAILS                                  */}
+                {/* ---------------------------------------------------- */}
+                <section className="overflow-hidden rounded-md border">
+                  <SectionHeader
+                    english="APPLICATION DETAILS"
+                    marathi="अर्जाचा तपशील"
+                  />
+
+                  <div className="px-4 bg-gray-50">
+                    <FieldPair
+                      label="Application Number (System Generated)"
+                      marathiLabel="अर्ज क्रमांक (प्रणालीद्वारे तयार)"
+                      name="applicationNumber"
+                      nameMr="applicationNumberMr"
+                      values={values}
+                      setFieldValue={setFieldValue}
+                      placeholder="Auto-generated upon submit"
+                      disabled
+                      translit="none"
+                    />
+
+                    <FieldPair
+                      label="Application Date"
+                      marathiLabel="अर्ज दिनांक"
+                      name="applicationDate"
+                      nameMr="applicationDateMr"
+                      values={values}
+                      setFieldValue={setFieldValue}
+                      type="date"
+                      translit="none"
+                    />
+
+                    <FieldPair
+                      label="ULB Name"
+                      marathiLabel="स्थानिक स्वराज्य संस्थेचे नाव"
+                      name="ulbName"
+                      nameMr="ulbNameMr"
+                      values={values}
+                      setFieldValue={setFieldValue}
+                    />
+
+                    <RadioPair
+                      enLabel="Application Type"
+                      mrLabel="अर्जाचा प्रकार"
+                      nameEn="applicationType"
+                      nameMr="applicationTypeMr"
+                      options={APPLICATION_TYPE_OPTIONS}
+                      values={values}
+                      setFieldValue={setFieldValue}
+                      required
+                    />
+                  </div>
+                </section>
+
+                {/* ---------------------------------------------------- */}
                 {/* A. APPLICANT DETAILS                                 */}
                 {/* ---------------------------------------------------- */}
                 <section className="overflow-hidden rounded-md border">
@@ -565,7 +632,7 @@ const TradeLicenseForm = () => {
                       values={values}
                       setFieldValue={setFieldValue}
                       required
-                      maxLength={12}
+                      maxLength={30}
                       inputRule="mixed"
                       translit="none"
                     />
@@ -843,7 +910,7 @@ const TradeLicenseForm = () => {
                               values={values}
                               setFieldValue={setFieldValue}
                               required
-                              maxLength={12}
+                              maxLength={30}
                               translit="none"
                             />
                           </React.Fragment>

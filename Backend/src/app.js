@@ -85,6 +85,7 @@ app.use("/api/FrmPlumberEmpanelment", require("./modules/Water/FrmPlumberEmpanel
 app.use("/api/FrmRoadCuttingPermission", require("./modules/NOC/FrmRoadCuttingPermission/FrmRoadCuttingPermission.routes"));
 app.use("/api/FrmMandapStallPermission", require("./modules/NOC/FrmMandapStallPermission/FrmMandapStallPermission.routes"));
 app.use("/api/FrmTreeBranchCutting", require("./modules/NOC/FrmTreeBranchCutting/FrmTreeBranchCutting.routes"));
+app.use("/api/FrmMovieShootingPermission", require("./modules/NOC/FrmMovieShootingPermission/FrmMovieShootingPermission.routes"));
 
 // Trade
 app.use("/api/FrmTradeLicense", require("./modules/Trade/FrmTradeLicense/FrmTradeLicense.route"));

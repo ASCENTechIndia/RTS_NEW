@@ -184,9 +184,7 @@ async function insertTradeLicenseTransferApplication(payload) {
     ["IN_LICENSENO", binds.IN_LICENSENO],
     ["IN_OLDHOLDERNAME", binds.IN_OLDHOLDERNAME],
     ["IN_IDNUMBER", binds.IN_IDNUMBER],
-    ["IN_APPLICANTNAME", binds.IN_APPLICANTNAME],
     ["IN_ADDRESS", binds.IN_ADDRESS],
-    ["IN_MOBILENO", binds.IN_MOBILENO],
     ["IN_PARTNERNAMES", binds.IN_PARTNERNAMES],
     ["IN_PARTNERAADHAARS", binds.IN_PARTNERAADHAARS],
   ];

@@ -931,7 +931,6 @@ export const movieShootingValidationSchema = z
 
 export const roadCuttingValidationSchema = z
   .object({
-    ulbName: validationRules.requiredText("Please enter ULB Name."),
     aadhaarNumber: validationRules.aadhaar({
       requiredMessage: "Please enter Applicant Aadhaar Number.",
     }),

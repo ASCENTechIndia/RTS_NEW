@@ -136,16 +136,20 @@ async function insertTradeLicenseApplication(payload) {
   const rawPartnerCount = toNullableNumber(
     payload.partnerCount ?? payload.numberOfPartners
   );
+  const appType = mapCode(
+    payload.appType ?? payload.applicationType,
+    APP_TYPE_MAP
+  );
+  const businessType = mapCode(payload.businessType, BUSINESS_TYPE_MAP);
+  const supportsPartners = businessType === 2 || businessType === 3;
+  const effectivePartnerCount = supportsPartners ? (rawPartnerCount ?? 0) : 0;
 
   const binds = {
     IN_APPNO: toNullableString(payload.appNo ?? payload.applicationNumber),
     IN_ULBID: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
     IN_CORPID: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy),
-    IN_APPTYPE: mapCode(
-      payload.appType ?? payload.applicationType,
-      APP_TYPE_MAP
-    ),
+    IN_USERID: toNullableNumber(payload.userId ?? payload.submittedBy ?? 0),
+    IN_APPTYPE: appType,
 
     IN_IDNUMBER: toNullableString(payload.idNumber ?? payload.applicantAadhaar),
     IN_GENDER: mapCode(payload.gender, GENDER_MAP),
@@ -162,10 +166,11 @@ async function insertTradeLicenseApplication(payload) {
     IN_BUSINESSDETAILS_MR: toNullableString(
       payload.businessDetailsMr ?? payload.businessNatureMr
     ),
-    IN_BUSINESSTYPE: mapCode(payload.businessType, BUSINESS_TYPE_MAP),
-    IN_OTHERBUSINESSTYPE: toNullableString(
-      payload.otherBusinessType ?? payload.businessTypeOther
-    ),
+    IN_BUSINESSTYPE: businessType,
+    IN_OTHERBUSINESSTYPE:
+      businessType === 4
+        ? toNullableString(payload.otherBusinessType ?? payload.businessTypeOther)
+        : null,
     IN_SPACETYPE: mapCode(payload.spaceType, SPACE_TYPE_MAP),
     IN_OTHERSPACETYPE: toNullableString(
       payload.otherSpaceType ?? payload.spaceTypeOther
@@ -187,32 +192,25 @@ async function insertTradeLicenseApplication(payload) {
       payload.premisesAddressMr ?? payload.businessPremisesAddressMr
     ),
 
-    IN_PARTNERCOUNT: rawPartnerCount ?? 0,
-    IN_PARTNERNAMES: joinDynamicList(
-      payload,
-      "partnerNames",
-      "partnerName_",
-      rawPartnerCount
-    ),
-    IN_PARTNERIDS: joinDynamicList(
-      payload,
-      "partnerIds",
-      "partnerAadhaar_",
-      rawPartnerCount
-    ),
-    IN_PARTNERNAMES_MR: joinDynamicList(
-      payload,
-      "partnerNamesMr",
-      "partnerNameMr_",
-      rawPartnerCount
-    ),
+    IN_PARTNERCOUNT: effectivePartnerCount,
+    IN_PARTNERNAMES: supportsPartners
+      ? joinDynamicList(payload, "partnerNames", "partnerName_", effectivePartnerCount)
+      : null,
+    IN_PARTNERIDS: supportsPartners
+      ? joinDynamicList(payload, "partnerIds", "partnerAadhaar_", effectivePartnerCount)
+      : null,
+    IN_PARTNERNAMES_MR: supportsPartners
+      ? joinDynamicList(payload, "partnerNamesMr", "partnerNameMr_", effectivePartnerCount)
+      : null,
 
-    IN_EXISTINGLICENSENO: toNullableString(
-      payload.existingLicenseNo ?? payload.existingLicenseNumber
-    ),
-    IN_EXISTINGEXPIRYDATE: toOracleDate(
-      payload.existingExpiryDate ?? payload.existingLicenseExpiryDate
-    ),
+    IN_EXISTINGLICENSENO:
+      appType === 2
+        ? toNullableString(payload.existingLicenseNo ?? payload.existingLicenseNumber)
+        : null,
+    IN_EXISTINGEXPIRYDATE:
+      appType === 2
+        ? toOracleDate(payload.existingExpiryDate ?? payload.existingLicenseExpiryDate)
+        : null,
 
     OUT_ERRCODE: {
       dir: oracledb.BIND_OUT,

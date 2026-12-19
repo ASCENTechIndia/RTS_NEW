@@ -4,6 +4,9 @@ const { ok } = require("../../../libs/response");
 
 const service = require("./FrmTradeLicenseTransfer.service");
 
+const firstNonEmpty = (...vals) =>
+  vals.find((v) => v !== undefined && v !== null && String(v).trim() !== "");
+
 const submitTradeLicenseTransfer = asyncHandler(async (req, res) => {
   const body = req.body || {};
 
@@ -12,20 +15,17 @@ const submitTradeLicenseTransfer = asyncHandler(async (req, res) => {
 
     appNo: body.applicationNo ?? body.appNo,
 
-    ulbId:
-      body.ulbId ??
-      body.ulbid ??
-      req.user?.ulbId,
+    ulbId: firstNonEmpty(body.ulbId, body.ulbid, req.user?.ulbId, 3),
 
-    corpId:
-      body.corpId ??
-      body.corpid ??
-      req.user?.corpId,
+    corpId: firstNonEmpty(body.corpId, body.corpid, req.user?.corpId, 0),
 
-    userId:
-      req.user?.id ??
-      req.user?.userId ??
+    userId: firstNonEmpty(
+      req.user?.id,
+      req.user?.userId,
       body.userId,
+      body.submittedBy,
+      0
+    ),
 
     transferType:
       body.transferType,

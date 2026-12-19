@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { Formik, Form, useFormikContext } from "formik";
-import Swal from "sweetalert2";
+import { useAuth } from "@/context/AuthContext";
+import { handleNocFormSubmit } from "@/services/noc.service";
 import {
   blockDisallowedKeyDown,
   getFieldHtmlInputMode,
@@ -308,12 +309,19 @@ const SectionHeader = ({ english, marathi }) => (
 /*  Main component                                                     */
 /* ------------------------------------------------------------------ */
 const MovieShootingPermissionForm = () => {
-  const handleSubmit = async (values) => {
-    console.log("Movie Shooting Permission Application:", values);
+  const { user, token, refreshAccessToken } = useAuth();
 
-    Swal.fire({
-      icon: "success",
-      text: "UI validation completed successfully.",
+  const handleSubmit = async (values, formikHelpers) => {
+    await handleNocFormSubmit({
+      formKey: "movieShooting",
+      values: {
+        ...values,
+        declarationAccepted: true,
+      },
+      formikHelpers,
+      token,
+      refreshAccessToken,
+      user,
     });
   };
 
@@ -324,7 +332,7 @@ const MovieShootingPermissionForm = () => {
       onSubmit={handleSubmit}
       enableReinitialize
     >
-      {({ values, setFieldValue, resetForm }) => (
+      {({ values, setFieldValue, resetForm, isSubmitting }) => (
         <Form className="w-full">
           <FormValidationObserver />
           <Card className="w-full overflow-hidden">
@@ -734,7 +742,9 @@ const MovieShootingPermissionForm = () => {
 
               {/* Actions */}
               <div className="flex flex-wrap justify-center gap-3 pt-3">
-                <Button type="submit">Submit</Button>
+                <Button type="submit" disabled={isSubmitting}>
+                  {isSubmitting ? "Submitting..." : "Submit"}
+                </Button>
                 <Button
                   type="button"
                   variant="outline"

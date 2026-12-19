@@ -115,12 +115,12 @@ async function insertMandapStallPermission(payload) {
 
   const binds = {
     in_ulbid: {
-      val: toNumber(payload.ulbId, "ULB ID"),
+      val: toNumber(payload.ulbId ?? payload.ulbid ?? 3, "ULB ID"),
       type: oracledb.NUMBER,
     },
 
     in_corpid: {
-      val: toNumber(payload.corpId, "Corporation ID"),
+      val: toNumber(payload.corpId ?? payload.corpid ?? 0, "Corporation ID"),
       type: oracledb.NUMBER,
     },
 
