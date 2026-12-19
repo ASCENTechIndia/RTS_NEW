@@ -1,11 +1,11 @@
 const oracledb = require("oracledb");
-const { getConnectionTMC } = require("../config/db");
+const { getConnection } = require("../config/db");
 
 async function withTxTMC(fn) {
   let connection;
 
   try {
-    connection = await getConnectionTMC();
+    connection = await getConnection();
 
     const result = await fn(connection);
 

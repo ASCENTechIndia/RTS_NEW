@@ -1,13 +1,11 @@
+
 const repo = require("./FrmNewTaxAssesment.repo");
 const { AppError } = require("../../../libs/errors");
 
-/**
- * Submit New Property Tax Assessment application.
- */
 async function submitNewPropertyTaxAssessmentService(payload) {
   const outBinds = await repo.insertNewPropertyTaxAssessment(payload);
 
-  if (outBinds.out_errcode !== 9999) {
+  if (Number(outBinds.out_errcode) !== 9999) {
     throw new AppError(
       outBinds.out_ErrMsg ||
         "Failed to submit New Property Tax Assessment application",

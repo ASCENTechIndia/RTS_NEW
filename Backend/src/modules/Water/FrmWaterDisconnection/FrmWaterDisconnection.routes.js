@@ -10,7 +10,7 @@ const {
 
 router.post(
   "/submit",
-  auth(),
+  // auth(),
   validate(frmWaterDisconnectionSchema),
   controller.submitWaterDisconnection
 );

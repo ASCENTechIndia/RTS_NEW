@@ -1,3 +1,4 @@
+
 const oracledb = require("oracledb");
 const { executeProcedureTMC } = require("../../../db/procedureExecutor");
 
@@ -14,100 +15,108 @@ const DEVANAGARI_TO_ASCII = {
   "९": "9",
 };
 
-const ID_TYPE_MAP = {
-  AADHAAR: "A",
-  A: "A",
-  MAHASARATHI: "M",
-  M: "M",
-};
-
-const GENDER_MAP = {
-  MALE: "M",
-  M: "M",
-  FEMALE: "F",
-  F: "F",
-  OTHER: "O",
-  O: "O",
-};
-
-const ASSESSMENT_TYPE_MAP = {
-  OC_RECEIVED: 1,
-  OC_NOT_RECEIVED: 2,
-  LAND: 3,
-};
-
-const CC_AVAILABLE_MAP = {
-  YES: "Y",
-  Y: "Y",
-  NO: "N",
-  N: "N",
-};
-
 function normalizeDigits(value) {
   if (value === undefined || value === null) return "";
-  return String(value).replace(/[०-९]/g, (d) => DEVANAGARI_TO_ASCII[d] ?? d);
+
+  return String(value).replace(
+    /[०-९]/g,
+    (digit) => DEVANAGARI_TO_ASCII[digit]
+  );
 }
 
-function toNullableNumber(value) {
+function toNumber(value) {
   const normalized = normalizeDigits(value).trim();
+
   if (!normalized) return null;
-  const num = Number(normalized);
-  return Number.isFinite(num) ? num : null;
+
+  const number = Number(normalized);
+
+  return Number.isFinite(number) ? number : null;
 }
 
-function toNullableDate(value) {
+function toDate(value) {
+  if (!value) return null;
+
   const normalized = normalizeDigits(value).trim();
-  if (!normalized) return null;
-  const parsed = new Date(normalized);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return { val: parsed, type: oracledb.DATE };
+  const date = new Date(normalized);
+
+  if (Number.isNaN(date.getTime())) return null;
+
+  return {
+    val: date,
+    type: oracledb.DATE,
+  };
 }
 
 function mapAssessmentType(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+  const map = {
+    OC_RECEIVED: 1,
+    OC_NOT_RECEIVED: 2,
+    LAND: 3,
+  };
+
+  if (value === undefined || value === null || value === "") {
     return null;
   }
-  const num = Number(value);
-  if (Number.isInteger(num)) return num;
-  return ASSESSMENT_TYPE_MAP[String(value).trim().toUpperCase()] ?? null;
+
+  const number = Number(value);
+
+  if (Number.isInteger(number)) return number;
+
+  return map[String(value).trim().toUpperCase()] ?? null;
 }
 
-/**
- * Call Oracle procedure aorts_PROPERTYASSESSMENT_APPLI_INS to insert
- * a New Property Tax Assessment application.
- */
+function mapValue(value, mapping) {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const normalized = String(value).trim().toUpperCase();
+
+  return mapping[normalized] ?? value;
+}
+
 async function insertNewPropertyTaxAssessment(payload) {
-  const idType =
-    ID_TYPE_MAP[String(payload.identificationType || "AADHAAR").trim().toUpperCase()] ||
-    "A";
-  const gender =
-    GENDER_MAP[String(payload.gender || "").trim().toUpperCase()] || null;
-  const assessType = mapAssessmentType(payload.assessmentType);
-  const ccAvailable =
-    CC_AVAILABLE_MAP[String(payload.ccAvailable || "").trim().toUpperCase()] ||
-    null;
+  const idType = mapValue(payload.identificationType, {
+    AADHAAR: "A",
+    A: "A",
+    MAHASARATHI: "M",
+    M: "M",
+  });
 
-  const mobile = toNullableNumber(payload.mobile);
-  const mobileMar = toNullableNumber(payload.mobileMr) ?? mobile;
-  const latitude = toNullableNumber(payload.latitude);
-  const latitudeMar = toNullableNumber(payload.latitudeMr) ?? latitude;
-  const longitude = toNullableNumber(payload.longitude);
-  const longitudeMar = toNullableNumber(payload.longitudeMr) ?? longitude;
-  const area = toNullableNumber(payload.propertyArea);
-  const areaMar = toNullableNumber(payload.propertyAreaMr) ?? area;
+  const gender = mapValue(payload.gender, {
+    MALE: "M",
+    M: "M",
+    FEMALE: "F",
+    F: "F",
+    OTHER: "O",
+    O: "O",
+  });
 
-  const ocOrderDate = toNullableDate(payload.ocOrderDate);
-  const ocOrderDateMar = toNullableDate(payload.ocOrderDateMr) ?? ocOrderDate;
+  const ccAvailable = mapValue(payload.ccAvailable, {
+    YES: "Y",
+    Y: "Y",
+    NO: "N",
+    N: "N",
+  });
 
   const declarationAccepted =
     payload.declarationAccepted === true ||
-    String(payload.declarationAccepted || "").trim().toUpperCase() === "Y"
+    String(payload.declarationAccepted).toUpperCase() === "Y"
       ? "Y"
       : "N";
 
+  const mobile = toNumber(payload.mobile);
+  const latitude = toNumber(payload.latitude);
+  const longitude = toNumber(payload.longitude);
+  const area = toNumber(payload.propertyArea);
+
+  const ocOrderDate = toDate(payload.ocOrderDate);
+  const ocOrderDateMr = toDate(payload.ocOrderDateMr);
+
   const sql = `
     BEGIN
-      aorts_PROPERTYASSESSMENT_APPLI_INS(
+      AORTS.aorts_PROPERTYASSESSMENT_APPLI_INS(
         :in_ulbid,
         :in_UserId,
         :in_IDTYPE,
@@ -152,54 +161,99 @@ async function insertNewPropertyTaxAssessment(payload) {
   `;
 
   const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
+    in_ulbid: toNumber(payload.ulbId ?? payload.ulbid),
+
+    // Main procedure accepts VARCHAR2.
+    // Must contain a numeric user ID because nested procedure expects NUMBER.
+    in_UserId: String(payload.userId ?? payload.submittedBy ?? ""),
+
     in_IDTYPE: idType,
     in_AADHAARNO: payload.ownerAadhaar || null,
     in_AADHAARNO_MAR: payload.ownerAadhaarMr || null,
+
     in_GENDER: gender,
     in_OWNERNAME: payload.ownerName || null,
     in_OWNERNAME_MAR: payload.ownerNameMr || null,
+
     in_MOBILENO: mobile,
-    in_MOBILENO_MAR: mobileMar,
+    in_MOBILENO_MAR: toNumber(payload.mobileMr) ?? mobile,
+
     in_EMAILID: payload.email || null,
     in_EMAILID_MAR: payload.emailMr || null,
-    in_ASSESSTYPE: assessType,
+
+    in_ASSESSTYPE: mapAssessmentType(payload.assessmentType),
+
     in_PROPADDRESS: payload.propertyAddress || null,
     in_PROPADDRESS_MAR: payload.propertyAddressMr || null,
+
     in_LATITUDE: latitude,
-    in_LATITUDE_MAR: latitudeMar,
+    in_LATITUDE_MAR: toNumber(payload.latitudeMr) ?? latitude,
+
     in_LONGITUDE: longitude,
-    in_LONGITUDE_MAR: longitudeMar,
+    in_LONGITUDE_MAR: toNumber(payload.longitudeMr) ?? longitude,
+
     in_SURVEYNO: payload.citySurveyNumber || null,
     in_SURVEYNO_MAR: payload.citySurveyNumberMr || null,
+
     in_AREA: area,
-    in_AREA_MAR: areaMar,
+    in_AREA_MAR: toNumber(payload.propertyAreaMr) ?? area,
+
     in_PROPUSE: payload.propertyUsage || null,
     in_PROPUSE_MAR: payload.propertyUsageMr || null,
+
     in_OCORDERNO: payload.ocOrderNumber || null,
     in_OCORDERNO_MAR: payload.ocOrderNumberMr || null,
+
     in_OCORDERDATE: ocOrderDate,
-    in_OCORDERDATE_MAR: ocOrderDateMar,
+    in_OCORDERDATE_MAR: ocOrderDateMr,
+
     in_CCAVAILABLE: ccAvailable,
     in_CCNO: payload.ccNumber || null,
     in_CCNO_MAR: payload.ccNumberMr || null,
-    in_DECLARATION_ACpt: declarationAccepted,
-    in_IPADDRESS: payload.ipAddress || "127.0.0.1",
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5001),
 
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+    in_DECLARATION_ACpt: declarationAccepted,
+
+    in_IPADDRESS: payload.ipAddress || "127.0.0.1",
+
+    in_serviceid: toNumber(payload.serviceId ?? payload.serviceid),
+
+    out_errcode: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    out_ErrMsg: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 1000,
+    },
+
+    out_AppliNo: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+
+    out_Applid: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
   };
+
+  console.log("PROPERTY ASSESSMENT PROCEDURE INPUT:", {
+    ...binds,
+    out_errcode: "BIND_OUT",
+    out_ErrMsg: "BIND_OUT",
+    out_AppliNo: "BIND_OUT",
+    out_Applid: "BIND_OUT",
+  });
 
   const result = await executeProcedureTMC({ sql, binds });
 
   if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+    throw new Error(
+      result.error || "Property Assessment procedure execution failed"
+    );
   }
 
   return result.outBinds;
