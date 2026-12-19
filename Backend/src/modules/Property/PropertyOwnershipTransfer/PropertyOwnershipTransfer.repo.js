@@ -1,11 +1,14 @@
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
+// Confirm these codes with your database master tables.
 const ID_TYPE_MAP = {
-  AADHAAR: "A",
-  A: "A",
-  MAHASARATHI: "M",
-  M: "M",
+  AADHAAR: 1,
+  A: 1,
+  "1": 1,
+  MAHASARATHI: 2,
+  M: 2,
+  "2": 2,
 };
 
 const GENDER_MAP = {
@@ -17,11 +20,17 @@ const GENDER_MAP = {
   O: "O",
 };
 
+// These codes are based on the procedure's IN_TRANSFERTYPE validation.
+// Confirm each label-to-code mapping with your transfer-type master.
 const TRANSFER_TYPE_MAP = {
-  SALE: 1,
-  INHERITANCE: 2,
-  GIFT: 3,
-  OTHER: 4,
+  SALE: 66,
+  INHERITANCE: 68,
+  GIFT: 126,
+  OTHER: 87,
+  "66": 66,
+  "68": 68,
+  "126": 126,
+  "87": 87,
 };
 
 const USAGE_MAP = {
@@ -31,6 +40,11 @@ const USAGE_MAP = {
   "MIXED USE": 4,
   MIXED: 4,
   OTHER: 5,
+  "1": 1,
+  "2": 2,
+  "3": 3,
+  "4": 4,
+  "5": 5,
 };
 
 const WATER_TYPE_MAP = {
@@ -39,72 +53,232 @@ const WATER_TYPE_MAP = {
   COMMERCIAL: 2,
   INDUSTRIAL: 3,
   OTHER: 3,
+  "1": 1,
+  "2": 2,
+  "3": 3,
 };
 
-function splitFullName(fullName = "") {
-  const parts = String(fullName || "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
+function toNullableString(value) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
+  }
 
-  if (parts.length === 0) {
-    return { first: "", middle: null, last: null };
+  return String(value).trim();
+}
+
+function toNullableNumber(value, fieldName = "Numeric field") {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    return null;
   }
-  if (parts.length === 1) {
-    return { first: parts[0], middle: null, last: null };
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    throw new Error(`${fieldName} must be a valid number.`);
   }
-  if (parts.length === 2) {
-    return { first: parts[0], middle: null, last: parts[1] };
+
+  return number;
+}
+
+function toNullableNvarchar(value) {
+  const stringValue = toNullableString(value);
+
+  if (stringValue === null) {
+    return null;
   }
+
   return {
-    first: parts[0],
-    middle: parts.slice(1, -1).join(" "),
-    last: parts[parts.length - 1],
+    val: stringValue,
+    type: oracledb.DB_TYPE_NVARCHAR,
   };
 }
 
-function toNullableNumber(value) {
+function mapCode(value, map, fieldName) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
-  const num = Number(value);
-  return Number.isFinite(num) ? num : null;
-}
 
-function mapCode(value, map) {
-  if (value === undefined || value === null || String(value).trim() === "") {
-    return null;
-  }
-  const num = Number(value);
-  if (Number.isInteger(num)) {
-    return num;
-  }
   const key = String(value).trim().toUpperCase();
-  return map[key] ?? null;
+  const mappedValue = map[key];
+
+  if (mappedValue === undefined) {
+    throw new Error(`Invalid ${fieldName}: ${value}`);
+  }
+
+  return mappedValue;
 }
 
-/**
- * Call Oracle procedure aorts_OWNERSHIP_TRANSFER_INS to insert
- * a Property Ownership Transfer application.
- */
-async function insertPropertyOwnershipTransfer(payload) {
-  const nameEn = splitFullName(payload.ownerName);
-  const nameMr = splitFullName(payload.ownerNameMr);
+function requireValue(name, value) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    throw new Error(`${name} is required.`);
+  }
+}
 
-  const idType =
-    ID_TYPE_MAP[String(payload.identificationType || "").trim().toUpperCase()] ||
-    null;
-  const gender =
-    GENDER_MAP[String(payload.gender || "").trim().toUpperCase()] || null;
-  const transferType = mapCode(payload.transferType, TRANSFER_TYPE_MAP);
-  const usage = mapCode(payload.usageId ?? payload.propertyUsage, USAGE_MAP);
-  const waterType = mapCode(
-    payload.waterTypeId ?? payload.waterConnectionType,
-    WATER_TYPE_MAP
+async function insertPropertyOwnershipTransfer(payload) {
+  const idType = mapCode(
+    payload.identificationType,
+    ID_TYPE_MAP,
+    "Identification Type"
   );
 
-  const zoneId =
-    toNullableNumber(payload.zoneId) ?? toNullableNumber(payload.zoneOffice);
+  const transferType = mapCode(
+    payload.transferType,
+    TRANSFER_TYPE_MAP,
+    "Transfer Type"
+  );
+
+  const usage = mapCode(
+    payload.usageId ?? payload.propertyUsage,
+    USAGE_MAP,
+    "Property Usage"
+  );
+
+  const waterType = mapCode(
+    payload.waterTypeId ?? payload.waterConnectionType,
+    WATER_TYPE_MAP,
+    "Water Connection Type"
+  );
+
+  const zoneId = toNullableNumber(
+    payload.zoneId,
+    "Zone ID"
+  );
+
+  const gender =
+  GENDER_MAP[String(payload.gender || "").trim().toUpperCase()] || null;
+
+  const binds = {
+    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid, "ULB ID"),
+    in_corpid: toNullableNumber(payload.corpId ?? payload.corpid, "Corporation ID"),
+
+    // Procedure uses TO_NUMBER(in_UserId), so send a numeric string.
+    in_UserId: toNullableString(payload.userId ?? payload.submittedBy),
+
+    in_serviceid: toNullableNumber(
+      payload.serviceId ?? payload.serviceid,
+      "Service ID"
+    ),
+
+    // Procedure datatype is NUMBER.
+    in_IDTYPE: idType,
+    in_IDNUMBER: toNullableString(payload.ownerId),
+
+    // Procedure has only FNAME and FNAME_MR.
+    // It does not have middle-name or last-name parameters.
+    in_FNAME: toNullableString(payload.ownerName),
+    in_FNAME_MR: toNullableNvarchar(payload.ownerNameMr),
+
+    in_GENDER: toNullableString(payload.gender)?.toUpperCase(),
+
+    // Both mobile fields are VARCHAR2 in Oracle.
+    in_MOBILENO: toNullableString(payload.mobileNumber),
+    in_EMAIL: toNullableString(payload.email),
+
+    in_TAXNO: toNullableString(payload.propertyTaxNumber),
+    in_EXISTOWNER: toNullableString(payload.existingOwnerName),
+    in_EXISTOWNER_MR: toNullableNvarchar(payload.existingOwnerNameMr),
+in_GENDER: gender,
+    in_TRANSFERTYPE: transferType,
+    in_REGNO: toNullableString(payload.registrationNumber),
+    in_TAXDUES: toNullableNumber(payload.existingDues, "Existing Dues"),
+
+    in_PREVIDNO: toNullableString(payload.previousOwnerId),
+    in_PREVMOBILE: toNullableString(payload.previousOwnerMobile),
+    in_PREVEMAIL: toNullableString(payload.previousOwnerEmail),
+
+    in_ZONEID: zoneId,
+    in_ZONENAME: toNullableString(payload.zoneName ?? payload.zoneOffice),
+    in_ZONENAME_MR: toNullableNvarchar(
+      payload.zoneNameMr ?? payload.zoneOfficeMr
+    ),
+
+    in_USAGE: usage,
+
+    in_ADDRESS: toNullableString(payload.propertyAddress),
+    in_ADDRESS_MR: toNullableNvarchar(payload.propertyAddressMr),
+
+    in_PINCODE: toNullableString(payload.pinCode),
+    in_LANDMARK: toNullableString(payload.landmark),
+    in_LANDMARK_MR: toNullableNvarchar(payload.landmarkMr),
+    in_CITYSURVEYNO: toNullableString(payload.citySurveyNumber),
+
+    in_LATITUDE: toNullableNumber(payload.latitude, "Latitude"),
+    in_LONGITUDE: toNullableNumber(payload.longitude, "Longitude"),
+
+    in_ELECCONSNO: toNullableString(payload.electricityConsumerNumber),
+    in_WATERCONSNO: toNullableString(payload.waterConsumerNumber),
+    in_WATERTYPE: waterType,
+
+    in_IPADDRESS: toNullableString(payload.ipAddress ?? "127.0.0.1"),
+
+    out_errcode: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+    out_ErrMsg: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 1000,
+    },
+    out_AppliNo: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+    out_Applid: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+  };
+
+  const requiredFields = [
+    ["ULB ID", binds.in_ulbid],
+    ["User ID", binds.in_UserId],
+    ["Service ID", binds.in_serviceid],
+    ["Identification Type", binds.in_IDTYPE],
+    ["Owner ID", binds.in_IDNUMBER],
+    ["Owner Name", binds.in_FNAME],
+    ["Gender", binds.in_GENDER],
+    ["Mobile Number", binds.in_MOBILENO],
+    ["Property Tax Number", binds.in_TAXNO],
+    ["Transfer Type", binds.in_TRANSFERTYPE],
+    ["Registration Number", binds.in_REGNO],
+    ["Previous Owner ID", binds.in_PREVIDNO],
+    ["Previous Owner Mobile", binds.in_PREVMOBILE],
+    ["Zone ID", binds.in_ZONEID],
+    ["Property Usage", binds.in_USAGE],
+    ["Property Address", binds.in_ADDRESS],
+    ["Property Address Marathi", binds.in_ADDRESS_MR],
+    ["PIN Code", binds.in_PINCODE],
+    ["Latitude", binds.in_LATITUDE],
+    ["Longitude", binds.in_LONGITUDE],
+    ["Water Consumer Number", binds.in_WATERCONSNO],
+    ["Water Connection Type", binds.in_WATERTYPE],
+  ];
+
+  for (const [name, value] of requiredFields) {
+    requireValue(name, value);
+  }
+
+ if (!["M", "F", "O"].includes(binds.in_GENDER)) {
+  throw new Error("Invalid Gender. Allowed values are M, F or O.");
+}
+
+  if (!/^\d+$/.test(binds.in_UserId)) {
+    throw new Error("User ID must contain numeric digits.");
+  }
+
+  if (!/^[6-9]\d{9}$/.test(binds.in_MOBILENO)) {
+    throw new Error("Please provide a valid 10-digit mobile number.");
+  }
+
+  if (!/^[6-9]\d{9}$/.test(binds.in_PREVMOBILE)) {
+    throw new Error("Please provide a valid 10-digit previous owner mobile number.");
+  }
+
+  if (!/^\d{6}$/.test(binds.in_PINCODE)) {
+    throw new Error("Please provide a valid 6-digit PIN Code.");
+  }
 
   const sql = `
     BEGIN
@@ -117,10 +291,6 @@ async function insertPropertyOwnershipTransfer(payload) {
         :in_IDNUMBER,
         :in_FNAME,
         :in_FNAME_MR,
-        :in_MNAME,
-        :in_MNAME_MR,
-        :in_LNAME,
-        :in_LNAME_MR,
         :in_GENDER,
         :in_MOBILENO,
         :in_EMAIL,
@@ -157,70 +327,23 @@ async function insertPropertyOwnershipTransfer(payload) {
     END;
   `;
 
-  const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_corpid: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5003),
-
-    in_IDTYPE: idType,
-    in_IDNUMBER: payload.ownerId || null,
-
-    in_FNAME: payload.firstName || nameEn.first || null,
-    in_FNAME_MR: payload.firstNameMr || nameMr.first || null,
-    in_MNAME: payload.middleName || nameEn.middle || null,
-    in_MNAME_MR: payload.middleNameMr || nameMr.middle || null,
-    in_LNAME: payload.lastName || nameEn.last || null,
-    in_LNAME_MR: payload.lastNameMr || nameMr.last || null,
-    in_GENDER: gender,
-    in_MOBILENO: payload.mobileNumber || null,
-    in_EMAIL: payload.email || null,
-
-    in_TAXNO: payload.propertyTaxNumber || null,
-    in_EXISTOWNER: payload.existingOwnerName || null,
-    in_EXISTOWNER_MR: payload.existingOwnerNameMr || null,
-    in_TRANSFERTYPE: transferType,
-    in_REGNO: payload.registrationNumber || null,
-    in_TAXDUES: toNullableNumber(payload.existingDues),
-
-    in_PREVIDNO: payload.previousOwnerId || null,
-    in_PREVMOBILE: payload.previousOwnerMobile || null,
-    in_PREVEMAIL: payload.previousOwnerEmail || null,
-
-    in_ZONEID: zoneId,
-    in_ZONENAME: payload.zoneName || payload.zoneOffice || null,
-    in_ZONENAME_MR: payload.zoneNameMr || payload.zoneOfficeMr || null,
-    in_USAGE: usage,
-    in_ADDRESS: payload.propertyAddress || null,
-    in_ADDRESS_MR: payload.propertyAddressMr || null,
-    in_PINCODE: payload.pinCode || null,
-    in_LANDMARK: payload.landmark || null,
-    in_LANDMARK_MR: payload.landmarkMr || null,
-    in_CITYSURVEYNO: payload.citySurveyNumber || null,
-    in_LATITUDE: toNullableNumber(payload.latitude),
-    in_LONGITUDE: toNullableNumber(payload.longitude),
-
-    in_ELECCONSNO: payload.electricityConsumerNumber || null,
-    in_WATERCONSNO: payload.waterConsumerNumber || null,
-    in_WATERTYPE: waterType,
-
-    in_IPADDRESS: payload.ipAddress || "127.0.0.1",
-
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-  };
-
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+    throw new Error(result.error || "Ownership Transfer procedure execution failed.");
   }
 
-  return result.outBinds;
+  const outBinds = result.outBinds || {};
+  const errorCode = Number(outBinds.out_errcode);
+
+  if (errorCode !== 9999) {
+    throw new Error(
+      outBinds.out_ErrMsg ||
+      `Ownership Transfer procedure failed. Oracle error code: ${errorCode}`
+    );
+  }
+
+  return outBinds;
 }
 
 module.exports = {

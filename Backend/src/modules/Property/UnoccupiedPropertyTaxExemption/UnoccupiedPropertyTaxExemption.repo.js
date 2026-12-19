@@ -1,13 +1,21 @@
+
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const GENDER_MAP = {
-  MALE: 1,
-  M: 1,
-  FEMALE: 2,
-  F: 2,
-  OTHER: 3,
-  O: 3,
+  MALE: "M",
+  M: "M",
+  FEMALE: "F",
+  F: "F",
+  OTHER: "O",
+  O: "O",
+};
+
+const CONST_TYPE_MAP = {
+  RCC: 1,
+  "LOAD BEARING": 2,
+  "TIN SHED": 3,
+  OTHER: 4,
 };
 
 const USAGE_MAP = {
@@ -19,136 +27,260 @@ const USAGE_MAP = {
   OTHER: 5,
 };
 
-const CONST_TYPE_MAP = {
-  RCC: 1,
-  "LOAD BEARING": 2,
-  "TIN SHED": 3,
-  OTHER: 4,
-};
+function toNullableString(value) {
+  if (value === undefined || value === null) return null;
+
+  const normalized = String(value).trim();
+  return normalized || null;
+}
 
 function toNullableNumber(value) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
-  const num = Number(value);
-  return Number.isFinite(num) ? num : null;
+
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
 }
 
 function toNullableDate(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
-    return null;
+  if (!value || !String(value).trim()) return null;
+
+  // Handle date-only values without timezone shifting.
+  const dateString = String(value).trim();
+  const parsed = /^\d{4}-\d{2}-\d{2}$/.test(dateString)
+    ? new Date(`${dateString}T00:00:00`)
+    : new Date(dateString);
+
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error(`Invalid date value: ${dateString}`);
   }
-  const parsed = new Date(String(value).trim());
-  if (Number.isNaN(parsed.getTime())) return null;
-  return { val: parsed, type: oracledb.DATE };
+
+  return {
+    val: parsed,
+    type: oracledb.DATE,
+  };
 }
 
-function mapCode(value, map) {
+function mapCode(value, map, fieldName) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
-  const num = Number(value);
-  if (Number.isInteger(num)) return num;
-  return map[String(value).trim().toUpperCase()] ?? null;
+
+  const normalized = String(value).trim();
+  const numericValue = Number(normalized);
+
+  if (Number.isInteger(numericValue)) {
+    return numericValue;
+  }
+
+  const mappedValue = map[normalized.toUpperCase()];
+
+  if (mappedValue === undefined) {
+    throw new Error(`Invalid ${fieldName}: ${value}`);
+  }
+
+  return mappedValue;
+}
+
+function mapGender(value) {
+  const normalized = String(value || "").trim().toUpperCase();
+  return GENDER_MAP[normalized] || null;
 }
 
 /**
- * Call Oracle procedure AORTS_TAXEXEMPTION_INS to insert
- * an Unoccupied Property Tax Exemption application.
+ * Calls AORTS_TAXEXEMPTION_INS
+ * Unoccupied Property Tax Exemption
  */
 async function insertUnoccupiedPropertyTaxExemption(payload) {
-  const gender = mapCode(payload.gender, GENDER_MAP);
-  const serviceType = toNullableNumber(payload.serviceType ?? 2);
-  const propertyType = toNullableNumber(payload.propertyType);
+  const gender = mapGender(payload.gender);
+
   const constType = mapCode(
     payload.constType ?? payload.propertyTypeConstruction,
-    CONST_TYPE_MAP
+    CONST_TYPE_MAP,
+    "Construction Type"
   );
+
   const usage = mapCode(
-    payload.usageId ?? payload.propertyUsageType,
-    USAGE_MAP
+    payload.usage ?? payload.usageId ?? payload.propertyUsageType,
+    USAGE_MAP,
+    "Property Usage"
   );
+
+  const binds = {
+    // 1
+    IN_ULBID: toNullableNumber(payload.ulbId),
+
+    // 2
+    IN_CORPID: toNullableNumber(payload.corpId),
+
+    // 3
+    IN_SERVICEID: toNullableNumber(payload.serviceId),
+
+    // 4
+    IN_USERID: toNullableString(payload.userId),
+
+    // 5 - VARCHAR2
+    IN_SERVICETYPE: toNullableString(payload.serviceType),
+
+    // 6 - NUMBER
+    IN_IDTYPE: toNullableNumber(payload.idType),
+
+    // 7
+    IN_IDNUMBER: toNullableString(
+      payload.idNumber ?? payload.ownerAadhaar
+    ),
+
+    // 8
+    IN_OWNERNAME: toNullableString(payload.ownerName),
+
+    // 9
+    IN_OWNERNAME_MR: toNullableString(payload.ownerNameMr),
+
+    // 10 - VARCHAR2: M / F / O
+    IN_GENDER: gender,
+
+    // 11 - NUMBER
+    IN_MOBILENO: toNullableNumber(payload.ownerMobile),
+
+    // 12
+    IN_EMAIL: toNullableString(payload.ownerEmail),
+
+    // 13
+    IN_PROPERTYNO: toNullableString(payload.propertyNumber),
+
+    // 14
+    IN_WATERNO: toNullableString(payload.waterNumber),
+
+    // 15
+    IN_ADDRESS: toNullableString(payload.propertyAddress),
+
+    // 16
+    IN_ADDRESS_MR: toNullableString(payload.propertyAddressMr),
+
+    // 17 - NUMBER
+    IN_CONSTTYPE: constType,
+
+    // 18 - NUMBER
+    IN_USAGE: usage,
+
+    // 19
+    IN_ELECCOMPANY: toNullableString(payload.electricityCompanyName),
+
+    // 20
+    IN_ELECCOMPANY_MR: toNullableString(payload.electricityCompanyNameMr),
+
+    // 21
+    IN_ELECCONSNO: toNullableString(payload.electricityConsumerNumber),
+
+    // 22
+    IN_ACKNO: toNullableString(payload.acknowledgementNumber),
+
+    // 23 - DATE
+    IN_VACANTFROM: toNullableDate(payload.nonOccupancyFrom),
+
+    // 24 - DATE
+    IN_VACANTTO: toNullableDate(payload.nonOccupancyTo),
+
+    // 25 - OUT NUMBER
+    OUT_ERRCODE: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    // 26 - OUT VARCHAR2
+    OUT_ERRMSG: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 1000,
+    },
+
+    // 27 - OUT VARCHAR2
+    OUT_APPLINO: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+
+    // 28 - OUT NUMBER
+    OUT_APPLID: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+  };
+
+  // Validate required mapped values before calling Oracle.
+  const requiredBinds = [
+    "IN_ULBID",
+    "IN_CORPID",
+    "IN_SERVICEID",
+    "IN_USERID",
+    "IN_SERVICETYPE",
+    "IN_IDTYPE",
+    "IN_IDNUMBER",
+    "IN_OWNERNAME",
+    "IN_GENDER",
+    "IN_MOBILENO",
+    "IN_PROPERTYNO",
+    "IN_ADDRESS",
+    "IN_CONSTTYPE",
+    "IN_USAGE",
+  ];
+
+  for (const key of requiredBinds) {
+    if (
+      binds[key] === null ||
+      binds[key] === undefined ||
+      binds[key] === ""
+    ) {
+      throw new Error(`${key} is required or invalid`);
+    }
+  }
 
   const sql = `
     BEGIN
       AORTS_TAXEXEMPTION_INS(
-        :in_ulbid,
-        :in_corpid,
-        :in_serviceid,
-        :in_UserId,
-        :in_SERVICETYPE,
-        :in_IDNUMBER,
-        :in_OWNERNAME,
-        :in_OWNERNAME_MR,
-        :in_GENDER,
-        :in_MOBILENO,
-        :in_EMAIL,
-        :in_PROPERTYNO,
-        :in_WATERNO,
-        :in_ADDRESS,
-        :in_ADDRESS_MR,
-        :in_PROPERTYTYPE,
-        :in_CONSTTYPE,
-        :in_USAGE,
-        :in_ELECCOMPANY,
-        :in_ELECCOMPANY_MR,
-        :in_ELECCONSNO,
-        :in_ACKNO,
-        :in_VACANTFROM,
-        :in_VACANTTO,
-        :out_errcode,
-        :out_ErrMsg,
-        :out_AppliNo,
-        :out_Applid
+        :IN_ULBID,
+        :IN_CORPID,
+        :IN_SERVICEID,
+        :IN_USERID,
+        :IN_SERVICETYPE,
+        :IN_IDTYPE,
+        :IN_IDNUMBER,
+        :IN_OWNERNAME,
+        :IN_OWNERNAME_MR,
+        :IN_GENDER,
+        :IN_MOBILENO,
+        :IN_EMAIL,
+        :IN_PROPERTYNO,
+        :IN_WATERNO,
+        :IN_ADDRESS,
+        :IN_ADDRESS_MR,
+        :IN_CONSTTYPE,
+        :IN_USAGE,
+        :IN_ELECCOMPANY,
+        :IN_ELECCOMPANY_MR,
+        :IN_ELECCONSNO,
+        :IN_ACKNO,
+        :IN_VACANTFROM,
+        :IN_VACANTTO,
+        :OUT_ERRCODE,
+        :OUT_ERRMSG,
+        :OUT_APPLINO,
+        :OUT_APPLID
       );
     END;
   `;
 
-  const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_corpid: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 5006),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
+  const result = await executeProcedure({ sql, binds });
 
-    in_SERVICETYPE: serviceType,
-
-    in_IDNUMBER: payload.ownerAadhaar || null,
-    in_OWNERNAME: payload.ownerName || null,
-    in_OWNERNAME_MR: payload.ownerNameMr || null,
-    in_GENDER: gender,
-    in_MOBILENO: payload.ownerMobile || null,
-    in_EMAIL: payload.ownerEmail || null,
-
-    in_PROPERTYNO: payload.propertyNumber || null,
-    in_WATERNO: payload.waterNumber || null,
-    in_ADDRESS: payload.propertyAddress || null,
-    in_ADDRESS_MR: payload.propertyAddressMr || null,
-    in_PROPERTYTYPE: propertyType,
-    in_CONSTTYPE: constType,
-    in_USAGE: usage,
-    in_ELECCOMPANY: payload.electricityCompanyName || null,
-    in_ELECCOMPANY_MR: payload.electricityCompanyNameMr || null,
-    in_ELECCONSNO: payload.electricityConsumerNumber || null,
-
-    in_ACKNO: payload.acknowledgementNumber || null,
-    in_VACANTFROM: toNullableDate(payload.nonOccupancyFrom),
-    in_VACANTTO: toNullableDate(payload.nonOccupancyTo),
-
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-  };
-
-  const result = await executeProcedureTMC({ sql, binds });
-
-  if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+  if (!result || !result.success) {
+    throw new Error(
+      result?.error || "Oracle procedure execution failed"
+    );
   }
 
-  return result.outBinds;
+  return result.outBinds || {};
 }
 
 module.exports = {

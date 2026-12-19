@@ -17,6 +17,15 @@ const optionalEmail = z
   .optional()
   .default("");
 
+const numericText = (fieldName) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${fieldName} is required`)
+    .refine((value) => Number.isFinite(Number(value)), {
+      message: `${fieldName} must be a valid number`,
+    });
+
 const propertyOwnershipTransferSchema = z
   .object({
     // Application Details
@@ -28,19 +37,24 @@ const propertyOwnershipTransferSchema = z
 
     // A. New Owner / Applicant Details
     identificationType: z
-      .enum(["AADHAAR", "MAHASARATHI", "A", "M"])
+      .enum(["AADHAAR", "MAHASARATHI", "A", "M", "1", "2"])
       .optional()
       .default("AADHAAR"),
+
     ownerId: requiredText("Owner ID", 100),
     ownerIdMr: optionalText,
+
     ownerName: requiredText("Owner Name", 200),
     ownerNameMr: requiredText("Owner Name in Marathi", 200),
+
     gender: z.enum(["MALE", "FEMALE", "OTHER", "M", "F", "O"], {
       error: "Please select Gender",
     }),
+
     mobileNumber: z
       .string()
       .regex(/^[6-9]\d{9}$/, "Please enter a valid 10-digit mobile number"),
+
     mobileNumberMr: optionalText,
     email: optionalEmail,
     emailMr: optionalText,
@@ -48,18 +62,31 @@ const propertyOwnershipTransferSchema = z
     // B. Property and Transfer Details
     propertyTaxNumber: requiredText("Property Tax Number", 200),
     propertyTaxNumberMr: optionalText,
+
     existingOwnerName: optionalText,
     existingOwnerNameMr: optionalText,
+
     transferType: z.enum(
-      ["SALE", "INHERITANCE", "GIFT", "OTHER", "1", "2", "3", "4"],
+      [
+        "SALE",
+        "INHERITANCE",
+        "GIFT",
+        "OTHER",
+        "66",
+        "68",
+        "126",
+        "87",
+      ],
       {
-        error: "Please select Transfer Type",
+        error: "Please select a valid Transfer Type",
       }
     ),
+
     registrationNumber: requiredText(
       "Registration / Certificate / Order Number",
       200
     ),
+
     registrationNumberMr: optionalText,
     existingDues: optionalText,
     existingDuesMr: optionalText,
@@ -67,45 +94,93 @@ const propertyOwnershipTransferSchema = z
     // C. Previous Owner Details
     previousOwnerId: requiredText("Previous Owner ID", 100),
     previousOwnerIdMr: optionalText,
+
     previousOwnerMobile: z
       .string()
       .regex(
         /^[6-9]\d{9}$/,
         "Please enter a valid 10-digit previous owner mobile number"
       ),
+
     previousOwnerMobileMr: optionalText,
     previousOwnerEmail: optionalEmail,
     previousOwnerEmailMr: optionalText,
 
     // D. Property Details
-    zoneOffice: optionalText,
+    zoneId: numericText("Zone ID"),
+    zoneOffice: requiredText("Zone Office", 100),
     zoneOfficeMr: optionalText,
-    propertyUsage: requiredText("Property Usage", 100),
+
+    propertyUsage: z.enum(
+      [
+        "RESIDENTIAL",
+        "COMMERCIAL",
+        "INDUSTRIAL",
+        "MIXED",
+        "MIXED USE",
+        "OTHER",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+      ],
+      {
+        error: "Please select a valid Property Usage",
+      }
+    ),
+
     propertyUsageMr: optionalText,
+
     propertyAddress: requiredText("Property Address"),
     propertyAddressMr: requiredText("Property Address in Marathi"),
-    pinCode: requiredText("PIN Code", 20),
+
+    pinCode: z
+      .string()
+      .regex(/^\d{6}$/, "Please enter a valid 6-digit PIN Code"),
+
     pinCodeMr: optionalText,
+
     landmark: optionalText,
     landmarkMr: optionalText,
+
     citySurveyNumber: optionalText,
     citySurveyNumberMr: optionalText,
-    latitude: requiredText("Latitude", 50),
+
+    latitude: numericText("Latitude"),
     latitudeMr: optionalText,
-    longitude: requiredText("Longitude", 50),
+
+    longitude: numericText("Longitude"),
     longitudeMr: optionalText,
 
     // E. Utility Connection Details
     electricityConsumerNumber: optionalText,
     electricityConsumerNumberMr: optionalText,
+
     waterConsumerNumber: requiredText("Water Consumer Number", 100),
     waterConsumerNumberMr: optionalText,
-    waterConnectionType: requiredText("Water Connection Type", 50),
+
+    waterConnectionType: z.enum(
+      [
+        "RESIDENTIAL",
+        "DOMESTIC",
+        "COMMERCIAL",
+        "INDUSTRIAL",
+        "OTHER",
+        "1",
+        "2",
+        "3",
+      ],
+      {
+        error: "Please select a valid Water Connection Type",
+      }
+    ),
 
     // G. OTP Verification
     ownerOtp: z
       .string()
       .regex(/^\d{6}$/, "Please enter a valid 6-digit New Owner OTP"),
+
     ownerOtpMr: optionalText,
     previousOwnerOtp: optionalText,
     previousOwnerOtpMr: optionalText,
@@ -116,15 +191,25 @@ const propertyOwnershipTransferSchema = z
         error: "Please accept the Self-Declaration and Undertaking",
       })
       .transform(() => true),
+
     declarationDate: optionalText,
     declarationDateMr: optionalText,
     applicantSignature: optionalText,
     applicantSignatureMr: optionalText,
+
+    // Additional backend fields
+    ulbId: numericText("ULB ID"),
+    corpId: optionalText,
+    userId: requiredText("User ID", 50),
+    serviceId: numericText("Service ID"),
+    ipAddress: optionalText,
   })
   .passthrough()
   .superRefine((data, ctx) => {
+    const idType = String(data.identificationType).toUpperCase();
+
     if (
-      ["AADHAAR", "A"].includes(data.identificationType) &&
+      ["AADHAAR", "A", "1"].includes(idType) &&
       !/^\d{12}$/.test(data.ownerId)
     ) {
       ctx.addIssue({
@@ -135,7 +220,7 @@ const propertyOwnershipTransferSchema = z
     }
 
     if (
-      ["SALE", "GIFT", "1", "3"].includes(data.transferType) &&
+      ["SALE", "GIFT", "66", "126"].includes(data.transferType) &&
       data.previousOwnerOtp &&
       !/^\d{6}$/.test(data.previousOwnerOtp)
     ) {

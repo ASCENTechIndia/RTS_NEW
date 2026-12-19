@@ -1,6 +1,6 @@
 
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 function toNullableString(value) {
   if (value === undefined || value === null || String(value).trim() === "") {
@@ -173,7 +173,7 @@ async function insertTradeLicenseTransferApplication(payload) {
     OUT_APPLID: "BIND_OUT",
   });
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(

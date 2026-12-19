@@ -1,17 +1,58 @@
+
 const { z } = require("zod");
 
 const optionalText = z.string().max(5000).optional().default("");
 
 const requiredText = (fieldName, maxLength = 5000) =>
-  z
-    .string()
+  z.string()
     .trim()
     .min(1, `${fieldName} is required`)
     .max(maxLength, `${fieldName} is too long`);
 
+const numericValue = (fieldName) =>
+  z.preprocess(
+    (value) => {
+      if (value === undefined || value === null || value === "") {
+        return undefined;
+      }
+      return Number(value);
+    },
+    z.number({
+      error: `${fieldName} must be a number`,
+    }).int(`${fieldName} must be an integer`)
+      .positive(`${fieldName} must be greater than zero`)
+  );
+
+const optionalNumericText = z
+  .string()
+  .optional()
+  .default("")
+  .refine(
+    (value) =>
+      value.trim() === "" || /^\d+(\.\d+)?$/.test(value.trim()),
+    "Please enter a valid number"
+  );
+
+const dateText = z
+  .string()
+  .optional()
+  .default("")
+  .refine(
+    (value) =>
+      value.trim() === "" ||
+      /^\d{4}-\d{2}-\d{2}$/.test(value.trim()),
+    "Date must be in YYYY-MM-DD format"
+  );
+
 const unoccupiedPropertyTaxExemptionSchema = z
   .object({
-    // Application Details
+    // Backend / application details
+    ulbId: numericValue("ULB ID"),
+    corpId: numericValue("Corporation ID"),
+    serviceId: numericValue("Service ID"),
+    userId: requiredText("User ID", 100),
+    serviceType: requiredText("Service Type", 50),
+
     applicationNumber: optionalText,
     applicationNumberMr: optionalText,
     applicationDate: optionalText,
@@ -19,77 +60,105 @@ const unoccupiedPropertyTaxExemptionSchema = z
     ulbName: optionalText,
     ulbNameMr: optionalText,
 
-    // A. Owner Details
-    ownerAadhaar: z
-      .string()
-      .regex(/^\d{12}$/, "Owner Aadhaar must contain exactly 12 digits"),
+    // Owner identification
+    idType: numericValue("ID Type"),
+
+    idNumber: z.string()
+      .trim()
+      .min(1, "ID Number is required")
+      .max(50),
+
+    ownerAadhaar: optionalText,
     ownerAadhaarMr: optionalText,
+
     ownerName: requiredText("Owner Name", 200),
     ownerNameMr: optionalText,
-    gender: z.enum(["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O", "1", "2", "3"], {
-      error: "Please select Gender",
-    }),
+
+    gender: z.enum(
+      ["Male", "Female", "Other", "MALE", "FEMALE", "OTHER", "M", "F", "O"],
+      { error: "Please select Gender" }
+    ),
+
     genderMr: optionalText,
-    ownerMobile: z
-      .string()
-      .regex(/^\d{10}$/, "Owner Mobile number must contain exactly 10 digits"),
+
+    ownerMobile: z.string()
+      .regex(/^[6-9]\d{9}$/, "Enter a valid 10-digit mobile number"),
+
     ownerMobileMr: optionalText,
-    ownerEmail: z
-      .union([
-        z.literal(""),
-        z.string().email("Please enter a valid email address"),
-      ])
-      .optional()
-      .default(""),
+
+    ownerEmail: z.union([
+      z.literal(""),
+      z.string().email("Please enter a valid email address"),
+    ]).optional().default(""),
+
     ownerEmailMr: optionalText,
 
-    // B. Property Details
+    // Property details
     propertyNumber: requiredText("Property Number", 200),
     propertyNumberMr: optionalText,
+
     waterNumber: optionalText,
     waterNumberMr: optionalText,
+
     propertyAddress: requiredText("Property Address"),
     propertyAddressMr: optionalText,
-    propertyTypeConstruction: optionalText,
+
+    // Oracle IN_CONSTTYPE
+    propertyTypeConstruction: requiredText("Construction Type", 100),
     propertyTypeConstructionMr: optionalText,
-    propertyUsageType: optionalText,
+
+    // Oracle IN_USAGE
+    propertyUsageType: requiredText("Property Usage", 100),
     propertyUsageTypeMr: optionalText,
+
+    // Electricity details
     electricityCompanyName: optionalText,
     electricityCompanyNameMr: optionalText,
     electricityConsumerNumber: optionalText,
     electricityConsumerNumberMr: optionalText,
 
-    // C. Intimation and Vacancy Details
+    // Vacancy details
     acknowledgementNumber: optionalText,
     acknowledgementNumberMr: optionalText,
-    nonOccupancyFrom: optionalText,
+
+    nonOccupancyFrom: dateText,
     nonOccupancyFromMr: optionalText,
-    nonOccupancyTo: optionalText,
+
+    nonOccupancyTo: dateText,
     nonOccupancyToMr: optionalText,
 
-    // D. Self-Declaration
+    // Declaration details - frontend fields
     declarantName: optionalText,
     declarantNameMr: optionalText,
     declarantAge: optionalText,
     declarantAgeMr: optionalText,
     declarantResidingAt: optionalText,
     declarantResidingAtMr: optionalText,
+
     upicNumber: optionalText,
     upicNumberMr: optionalText,
+
     declarationPropertyAddress: optionalText,
     declarationPropertyAddressMr: optionalText,
+
     declarationPropertyOwnerName: optionalText,
     declarationPropertyOwnerNameMr: optionalText,
+
     declarationPropertyType: optionalText,
     declarationPropertyTypeMr: optionalText,
+
     carpetArea: optionalText,
     carpetAreaMr: optionalText,
+
     declarationDate: optionalText,
     declarationDateMr: optionalText,
+
     declarationFullName: optionalText,
     declarationFullNameMr: optionalText,
+
     declarationMobile: optionalText,
     declarationMobileMr: optionalText,
+
     declarationPropertyNumber: optionalText,
     declarationPropertyNumberMr: optionalText,
 

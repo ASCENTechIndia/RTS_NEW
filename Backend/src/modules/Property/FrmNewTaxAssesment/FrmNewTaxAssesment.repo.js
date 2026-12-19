@@ -1,6 +1,6 @@
 
 const oracledb = require("oracledb");
-const { executeProcedureTMC } = require("../../../db/procedureExecutor");
+const { executeProcedure } = require("../../../db/procedureExecutor");
 
 const DEVANAGARI_TO_ASCII = {
   "०": "0",
@@ -248,7 +248,7 @@ async function insertNewPropertyTaxAssessment(payload) {
     out_Applid: "BIND_OUT",
   });
 
-  const result = await executeProcedureTMC({ sql, binds });
+  const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
     throw new Error(
