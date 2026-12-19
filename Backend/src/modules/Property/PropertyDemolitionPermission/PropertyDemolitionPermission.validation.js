@@ -18,9 +18,14 @@ const propertyDemolitionPermissionSchema = z
     ulbNameMr: optionalText,
 
     // A. Applicant Details
+    identificationType: z
+      .enum(["AADHAAR", "MAHASARATHI", "A", "M", "1", "2"])
+      .optional()
+      .default("AADHAAR"),
     applicantAadhaar: requiredText("Applicant Aadhaar Card Number", 50),
-    applicantName: optionalText,
-    applicantNameMr: optionalText,
+    applicantAadhaarMr: optionalText,
+    applicantName: requiredText("Applicant Name", 200),
+    applicantNameMr: requiredText("Applicant Name in Marathi", 200),
     email: z
       .union([
         z.literal(""),
@@ -28,11 +33,13 @@ const propertyDemolitionPermissionSchema = z
       ])
       .optional()
       .default(""),
+    emailMr: optionalText,
     mobileNumber: z
       .string()
       .regex(/^\d{10}$/, "Please enter a valid 10-digit mobile number"),
+    mobileNumberMr: optionalText,
     address: requiredText("Address"),
-    addressMr: optionalText,
+    addressMr: requiredText("Address in Marathi"),
 
     // B. Property & MahaVastu Proposal Details
     propertyTaxNumber: requiredText("Property Tax Number", 200),
@@ -61,16 +68,16 @@ const propertyDemolitionPermissionSchema = z
     sectorGaothanMr: optionalText,
 
     // C. Professional Details
-    professionalNameAddress: optionalText,
-    professionalNameAddressMr: optionalText,
+    professionalNameAddress: requiredText("Professional Details"),
+    professionalNameAddressMr: requiredText("Professional Details in Marathi"),
     licenceNumber: requiredText("Licence Number", 200),
     licenceNumberMr: optionalText,
-    licenceIssueDate: optionalText,
+    licenceIssueDate: requiredText("Licence Issue Date", 50),
 
     // D. Demolition Details
     pLineArea: optionalText,
     demolitionReason: requiredText("Demolition Reason"),
-    demolitionReasonMr: optionalText,
+    demolitionReasonMr: requiredText("Demolition Reason in Marathi"),
     demolitionStartDate: requiredText("Demolition Start Date", 50),
     demolitionEndDate: requiredText("Demolition End Date", 50),
 

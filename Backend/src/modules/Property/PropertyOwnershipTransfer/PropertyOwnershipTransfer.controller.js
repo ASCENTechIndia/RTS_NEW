@@ -17,7 +17,11 @@ function summarizeUploadedFiles(files = {}) {
 const submitPropertyOwnershipTransfer = asyncHandler(async (req, res) => {
   const payload = {
     ...req.body,
+    ulbId: req.body.ulbId || req.body.ulbid || req.user?.ulbId,
+    corpId: req.body.corpId || req.body.corpid || req.user?.corpId,
+    userId: req.user?.id || req.user?.userId || req.body.userId,
     submittedBy: req.user?.id || null,
+    ipAddress: req.ip || req.headers["x-forwarded-for"] || "127.0.0.1",
     uploadedFiles: summarizeUploadedFiles(req.files),
   };
 
@@ -26,7 +30,8 @@ const submitPropertyOwnershipTransfer = asyncHandler(async (req, res) => {
   return ok(
     res,
     result,
-    "Property Ownership Transfer application submitted successfully"
+    result.message ||
+      "Property Ownership Transfer application submitted successfully"
   );
 });
 

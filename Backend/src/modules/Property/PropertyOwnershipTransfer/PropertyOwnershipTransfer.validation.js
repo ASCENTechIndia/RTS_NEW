@@ -28,14 +28,14 @@ const propertyOwnershipTransferSchema = z
 
     // A. New Owner / Applicant Details
     identificationType: z
-      .enum(["AADHAAR", "MAHASARATHI"])
+      .enum(["AADHAAR", "MAHASARATHI", "A", "M"])
       .optional()
       .default("AADHAAR"),
     ownerId: requiredText("Owner ID", 100),
     ownerIdMr: optionalText,
     ownerName: requiredText("Owner Name", 200),
     ownerNameMr: requiredText("Owner Name in Marathi", 200),
-    gender: z.enum(["MALE", "FEMALE", "OTHER"], {
+    gender: z.enum(["MALE", "FEMALE", "OTHER", "M", "F", "O"], {
       error: "Please select Gender",
     }),
     mobileNumber: z
@@ -50,9 +50,12 @@ const propertyOwnershipTransferSchema = z
     propertyTaxNumberMr: optionalText,
     existingOwnerName: optionalText,
     existingOwnerNameMr: optionalText,
-    transferType: z.enum(["SALE", "INHERITANCE", "GIFT", "OTHER"], {
-      error: "Please select Transfer Type",
-    }),
+    transferType: z.enum(
+      ["SALE", "INHERITANCE", "GIFT", "OTHER", "1", "2", "3", "4"],
+      {
+        error: "Please select Transfer Type",
+      }
+    ),
     registrationNumber: requiredText(
       "Registration / Certificate / Order Number",
       200
@@ -77,27 +80,27 @@ const propertyOwnershipTransferSchema = z
     // D. Property Details
     zoneOffice: optionalText,
     zoneOfficeMr: optionalText,
-    propertyUsage: optionalText,
+    propertyUsage: requiredText("Property Usage", 100),
     propertyUsageMr: optionalText,
-    propertyAddress: optionalText,
-    propertyAddressMr: optionalText,
-    pinCode: optionalText,
+    propertyAddress: requiredText("Property Address"),
+    propertyAddressMr: requiredText("Property Address in Marathi"),
+    pinCode: requiredText("PIN Code", 20),
     pinCodeMr: optionalText,
     landmark: optionalText,
     landmarkMr: optionalText,
     citySurveyNumber: optionalText,
     citySurveyNumberMr: optionalText,
-    latitude: optionalText,
+    latitude: requiredText("Latitude", 50),
     latitudeMr: optionalText,
-    longitude: optionalText,
+    longitude: requiredText("Longitude", 50),
     longitudeMr: optionalText,
 
     // E. Utility Connection Details
     electricityConsumerNumber: optionalText,
     electricityConsumerNumberMr: optionalText,
-    waterConsumerNumber: optionalText,
+    waterConsumerNumber: requiredText("Water Consumer Number", 100),
     waterConsumerNumberMr: optionalText,
-    waterConnectionType: optionalText,
+    waterConnectionType: requiredText("Water Connection Type", 50),
 
     // G. OTP Verification
     ownerOtp: z
@@ -121,7 +124,7 @@ const propertyOwnershipTransferSchema = z
   .passthrough()
   .superRefine((data, ctx) => {
     if (
-      data.identificationType === "AADHAAR" &&
+      ["AADHAAR", "A"].includes(data.identificationType) &&
       !/^\d{12}$/.test(data.ownerId)
     ) {
       ctx.addIssue({
@@ -132,7 +135,7 @@ const propertyOwnershipTransferSchema = z
     }
 
     if (
-      ["SALE", "GIFT"].includes(data.transferType) &&
+      ["SALE", "GIFT", "1", "3"].includes(data.transferType) &&
       data.previousOwnerOtp &&
       !/^\d{6}$/.test(data.previousOwnerOtp)
     ) {
