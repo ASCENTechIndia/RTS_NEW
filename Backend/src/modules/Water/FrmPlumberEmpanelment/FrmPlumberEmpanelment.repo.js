@@ -115,14 +115,6 @@ async function insertPlumberEmpanelmentApplication(payload) {
         :IN_QUALIFICATIONCERT_MAR,
         :IN_WORKEXPERIENCE,
         :IN_WORKEXPERIENCE_MAR,
-        :IN_AADHAARMOBILE,
-        :IN_OTP_REFNO,
-        :IN_DECLARATION_ACPT,
-        :IN_PLACE,
-        :IN_PLACE_MAR,
-        :IN_DECLARATIONDATE,
-        :IN_SIGNATURE,
-        :IN_SIGNATURE_MAR,
         :IN_IPADDRESS,
         :IN_SERVICEID,
         :OUT_ERRCODE,
@@ -170,24 +162,6 @@ async function insertPlumberEmpanelmentApplication(payload) {
     ),
     IN_WORKEXPERIENCE: toNullableString(payload.workExperience),
     IN_WORKEXPERIENCE_MAR: toNvarchar(payload.workExperienceMr),
-    IN_AADHAARMOBILE: toNullableNumber(
-      payload.aadhaarMobile ?? payload.aadhaarLinkedMobile
-    ),
-    IN_OTP_REFNO: toNullableString(
-      payload.otpReferenceNumber ?? payload.otp
-    ),
-    IN_DECLARATION_ACPT: mapDeclaration(
-      payload.declarationAccepted ?? payload.applicantAcceptance
-    ),
-    IN_PLACE: toNullableString(payload.place),
-    IN_PLACE_MAR: toNvarchar(payload.placeMr),
-    IN_DECLARATIONDATE: toOracleDate(payload.declarationDate),
-    IN_SIGNATURE: toNullableString(
-      payload.signature ?? payload.applicantSignature
-    ),
-    IN_SIGNATURE_MAR: toNvarchar(
-      payload.signatureMr ?? payload.applicantSignatureMr
-    ),
     IN_IPADDRESS: toNullableString(payload.ipAddress) || "127.0.0.1",
     IN_SERVICEID: toNullableNumber(
       payload.serviceId ?? payload.serviceid ?? 930
@@ -218,7 +192,6 @@ async function insertPlumberEmpanelmentApplication(payload) {
     ["IN_USERID", binds.IN_USERID],
     ["IN_IDTYPE", binds.IN_IDTYPE],
     ["IN_MOBILENO", binds.IN_MOBILENO],
-    ["IN_AADHAARMOBILE", binds.IN_AADHAARMOBILE],
     ["IN_SERVICEID", binds.IN_SERVICEID],
   ];
 

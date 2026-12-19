@@ -1759,7 +1759,15 @@ export const newWaterConnectionValidationSchema = z
     propertyAddress: validationRules.requiredText("Please enter Property Address."),
     connectionUsage: validationRules.requiredText("Please select Connection Usage."),
     connectionPurpose: validationRules.requiredText("Please select Connection Purpose."),
-    tapSize: validationRules.requiredText("Please select Tap Size."),
+    tapSize: validationRules
+      .requiredText("Please select Tap Size.")
+      .refine(
+        (v) => ["0.5", "0.75", "1", "1.5", "2"].includes(String(v).trim()),
+        "Tap size must be 0.5, 0.75, 1, 1.5, or 2 inches."
+      ),
+    plumberNumber: validationRules.requiredText(
+      "Please enter Plumber Empanelment Number."
+    ),
     declarationAccepted: validationRules.acceptedCheckbox(
       "Please accept the declaration and undertaking."
     ),

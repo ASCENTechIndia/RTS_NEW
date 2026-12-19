@@ -112,7 +112,7 @@ function requiredNumber(value, fieldName) {
   return number;
 }
 
-function mapCode(value, map, fieldName) {
+function mapCode(value, map, fieldName, fallback = undefined) {
   const normalized = requiredString(value, fieldName);
 
   const numericValue = Number(normalizeDigits(normalized));
@@ -124,6 +124,9 @@ function mapCode(value, map, fieldName) {
   const mappedValue = map[normalized.toUpperCase()];
 
   if (mappedValue === undefined) {
+    if (fallback !== undefined) {
+      return fallback;
+    }
     throw new Error(`Invalid ${fieldName}`);
   }
 
@@ -172,7 +175,8 @@ async function insertNewWaterConnection(payload) {
   const connUsage = mapCode(
     payload.connectionUsage,
     CONN_USAGE_MAP,
-    "Connection Usage"
+    "Connection Usage",
+    CONN_USAGE_MAP.OTHER
   );
 
   const connPurpose = mapCode(

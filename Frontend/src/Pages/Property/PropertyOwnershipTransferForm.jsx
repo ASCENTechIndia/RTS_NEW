@@ -876,13 +876,12 @@ const PropertyOwnershipTransferForm = () => {
                     />
 
                     <FieldPair
-                      label="Existing Owner Name (System Prefetched)"
-                      marathiLabel="विद्यमान मालकाचे नाव (प्रणालीतून प्राप्त)"
+                      label="Existing Owner Name"
+                      marathiLabel="विद्यमान मालकाचे नाव"
                       name="existingOwnerName"
                       nameMr="existingOwnerNameMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
                     />
 
                     <ChoicePair
@@ -928,13 +927,12 @@ const PropertyOwnershipTransferForm = () => {
                     />
 
                     <FieldPair
-                      label="Existing Property Tax Dues (System Prefetched)"
-                      marathiLabel="मालमत्तेची विद्यमान कर थकबाकी (प्रणालीतून प्राप्त)"
+                      label="Existing Property Tax Dues"
+                      marathiLabel="मालमत्तेची विद्यमान कर थकबाकी"
                       name="existingDues"
                       nameMr="existingDuesMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
                       translit="none"
                     />
 
@@ -992,8 +990,8 @@ const PropertyOwnershipTransferForm = () => {
 
                 <section className="overflow-hidden rounded-md border">
                   <SectionHeader
-                    english="D. PROPERTY DETAILS (PREFETCHED FROM MUNICIPAL RECORDS)"
-                    marathi="ड. मालमत्तेचा तपशील (महानगरपालिका / नगरपरिषद अभिलेखातून प्राप्त)"
+                    english="D. PROPERTY DETAILS"
+                    marathi="ड. मालमत्तेचा तपशील"
                   />
 
                   <div className="bg-gray-50 px-4">
@@ -1005,7 +1003,7 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="zoneOfficeMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
+                      required
                     />
 
                     <SelectPair
@@ -1014,7 +1012,7 @@ const PropertyOwnershipTransferForm = () => {
                       name="propertyUsage"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
+                      required
                       options={[
                         {
                           value: "RESIDENTIAL",
@@ -1051,8 +1049,8 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="propertyAddressMr"
                       values={values}
                       setFieldValue={setFieldValue}
+                      required
                       multiline
-                      disabled
                     />
 
                     <FieldPair
@@ -1062,7 +1060,8 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="pinCodeMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
+                      required
+                      maxLength={6}
                       translit="none"
                     />
 
@@ -1073,7 +1072,6 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="landmarkMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
                     />
 
                     <FieldPair
@@ -1083,7 +1081,6 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="citySurveyNumberMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
                       translit="none"
                     />
 
@@ -1094,7 +1091,7 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="latitudeMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
+                      required
                       translit="none"
                     />
 
@@ -1105,7 +1102,7 @@ const PropertyOwnershipTransferForm = () => {
                       nameMr="longitudeMr"
                       values={values}
                       setFieldValue={setFieldValue}
-                      disabled
+                      required
                       translit="none"
                     />
 

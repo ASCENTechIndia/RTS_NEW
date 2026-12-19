@@ -90,24 +90,7 @@ const newWaterConnectionSchema = z
     propertyAddressMr: requiredText("Property Address in Marathi"),
 
     // Connection Details
-    connectionUsage: z.preprocess(
-      (value) => normalizeDigits(value).trim().toUpperCase(),
-      z.enum(
-        [
-          "RESIDENTIAL",
-          "DOMESTIC",
-          "COMMERCIAL",
-          "INDUSTRIAL",
-          "INSTITUTIONAL",
-          "OTHER",
-          "1",
-          "2",
-          "3",
-          "4",
-        ],
-        { error: "Please select a valid Connection Usage" }
-      )
-    ),
+    connectionUsage: requiredText("Connection Usage", 200),
 
     connectionUsageMr: optionalText,
 
@@ -131,7 +114,7 @@ const newWaterConnectionSchema = z
         )
     ),
 
-    plumberNumber: optionalText,
+    plumberNumber: requiredText("Plumber Empanelment Number", 200),
     plumberNumberMr: optionalText,
 
     // Declaration

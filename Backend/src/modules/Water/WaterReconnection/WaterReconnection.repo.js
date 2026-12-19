@@ -37,6 +37,7 @@ async function insertWaterReconnection(payload) {
       AORTS_WATERRECONNECTION_APPLI_INS(
         :in_ulbid,
         :in_UserId,
+        :in_IDTYPE,
         :in_AADHAARNO,
         :in_OWNERNAME,
         :in_OWNERNAME_MAR,
@@ -68,6 +69,9 @@ async function insertWaterReconnection(payload) {
     in_UserId: payload.userId || payload.submittedBy
       ? String(payload.userId || payload.submittedBy)
       : null,
+    in_IDTYPE:
+      toNullableNumber(payload.idType) ??
+      (/^\d{12}$/.test(String(payload.ownerAadhaar || "").trim()) ? 1 : 2),
 
     in_AADHAARNO: payload.ownerAadhaar || null,
     in_OWNERNAME: payload.ownerName || null,

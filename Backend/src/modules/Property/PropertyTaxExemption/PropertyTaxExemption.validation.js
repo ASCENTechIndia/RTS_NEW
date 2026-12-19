@@ -151,13 +151,11 @@ const propertyTaxExemptionSchema = z
       200
     ),
 
-    // Oracle IN_PROPERTYTYPE_MAR is NUMBER.
-    propertyTypeMr: optionalNumericCode,
+    propertyTypeMr: optionalText,
 
     propertyUsage: requiredText("Property Usage Type", 200),
 
-    // Oracle IN_USAGETYPE_MAR is NUMBER.
-    propertyUsageMr: optionalNumericCode,
+    propertyUsageMr: optionalText,
 
     // C. Exemption Reason
     exemptionReason: z.enum(

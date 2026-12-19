@@ -62,7 +62,7 @@ function toNullableDate(value) {
   };
 }
 
-function mapCode(value, map, fieldName) {
+function mapCode(value, map, fieldName, fallback = undefined) {
   if (value === undefined || value === null || String(value).trim() === "") {
     return null;
   }
@@ -77,6 +77,9 @@ function mapCode(value, map, fieldName) {
   const mappedValue = map[normalized.toUpperCase()];
 
   if (mappedValue === undefined) {
+    if (fallback !== undefined) {
+      return fallback;
+    }
     throw new Error(`Invalid ${fieldName}: ${value}`);
   }
 
@@ -98,13 +101,15 @@ async function insertUnoccupiedPropertyTaxExemption(payload) {
   const constType = mapCode(
     payload.constType ?? payload.propertyTypeConstruction,
     CONST_TYPE_MAP,
-    "Construction Type"
+    "Construction Type",
+    CONST_TYPE_MAP.OTHER
   );
 
   const usage = mapCode(
     payload.usage ?? payload.usageId ?? payload.propertyUsageType,
     USAGE_MAP,
-    "Property Usage"
+    "Property Usage",
+    USAGE_MAP.OTHER
   );
 
   const binds = {

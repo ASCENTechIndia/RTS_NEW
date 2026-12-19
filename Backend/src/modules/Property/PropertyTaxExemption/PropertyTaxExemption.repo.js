@@ -84,7 +84,7 @@ function toNullableNvarchar(value) {
   };
 }
 
-function mapCode(value, map) {
+function mapCode(value, map, fallback = null) {
   const normalized = normalizeDigits(value).trim();
 
   if (!normalized) return null;
@@ -93,7 +93,7 @@ function mapCode(value, map) {
 
   if (Number.isInteger(number)) return number;
 
-  return map[normalized.toUpperCase()] ?? null;
+  return map[normalized.toUpperCase()] ?? fallback;
 }
 
 function requireValue(value, fieldName) {
@@ -116,7 +116,8 @@ async function insertPropertyTaxExemption(payload) {
 
   const propertyType = mapCode(
     payload.propertyType,
-    PROPERTY_TYPE_MAP
+    PROPERTY_TYPE_MAP,
+    PROPERTY_TYPE_MAP.OTHER
   );
 
   // Oracle parameter is NUMBER, so Marathi field must also contain
@@ -126,7 +127,8 @@ async function insertPropertyTaxExemption(payload) {
 
   const usageType = mapCode(
     payload.propertyUsage,
-    USAGE_TYPE_MAP
+    USAGE_TYPE_MAP,
+    USAGE_TYPE_MAP.OTHER
   );
 
   // Oracle parameter is NUMBER, so this must be a numeric usage code.

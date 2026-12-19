@@ -439,16 +439,53 @@ const NewWaterConnectionForm = () => {
                     </div>
                   </div>
 
-                  <FieldPair
-                    label="Tap Size (in inches)"
-                    marathiLabel="नळजोडणीचा आकार (इंचांमध्ये)"
-                    name="tapSize"
-                    nameMr="tapSizeMr"
-                    values={values}
-                    setFieldValue={setFieldValue}
-                    required
-                    translit="none"
-                  />
+                  <div className="grid grid-cols-1 gap-4 border-b py-3 md:grid-cols-2">
+                    <div className="space-y-2" data-field="tapSize">
+                      <Label className="whitespace-nowrap">
+                        Tap Size (in inches){" "}
+                        <span className="text-red-500">*</span>
+                      </Label>
+                      <select
+                        name="tapSize"
+                        className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+                        value={values.tapSize}
+                        onChange={(e) => {
+                          setFieldValue("tapSize", e.target.value);
+                          setFieldValue("tapSizeMr", e.target.value);
+                        }}
+                      >
+                        <option value="">Select Tap Size</option>
+                        <option value="0.5">0.5 inch</option>
+                        <option value="0.75">0.75 inch</option>
+                        <option value="1">1 inch</option>
+                        <option value="1.5">1.5 inch</option>
+                        <option value="2">2 inch</option>
+                      </select>
+                      <FieldError name="tapSize" />
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="whitespace-nowrap">
+                        नळजोडणीचा आकार (इंचांमध्ये){" "}
+                        <span className="text-red-500">*</span>
+                      </Label>
+                      <select
+                        className="h-10 w-full rounded-md border bg-white px-3 text-sm"
+                        value={values.tapSize}
+                        onChange={(e) => {
+                          setFieldValue("tapSize", e.target.value);
+                          setFieldValue("tapSizeMr", e.target.value);
+                        }}
+                      >
+                        <option value="">आकार निवडा</option>
+                        <option value="0.5">०.५ इंच</option>
+                        <option value="0.75">०.७५ इंच</option>
+                        <option value="1">१ इंच</option>
+                        <option value="1.5">१.५ इंच</option>
+                        <option value="2">२ इंच</option>
+                      </select>
+                    </div>
+                  </div>
 
                   <FieldPair
                     label="Plumber Empanelment Number"
@@ -457,6 +494,7 @@ const NewWaterConnectionForm = () => {
                     nameMr="plumberNumberMr"
                     values={values}
                     setFieldValue={setFieldValue}
+                    required
                     translit="none"
                   />
                 </div>
