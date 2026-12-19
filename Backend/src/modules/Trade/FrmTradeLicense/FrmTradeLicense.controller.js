@@ -8,19 +8,28 @@ const submitTradeLicense = asyncHandler(async (req, res) => {
   const payload = {
     ...req.body,
 
+    // Normalize Postman fields to repository fields
+    appNo: req.body.applicationNo ?? req.body.appNo,
+
+    appType: req.body.applicationType ?? req.body.appType,
+
+    idNumber: req.body.aadhaarNumber ?? req.body.idNumber,
+
+    mobileNumber: req.body.mobile ?? req.body.mobileNumber,
+
     ulbId:
       req.body.ulbId ??
       req.body.ulbid ??
       req.user?.ulbId,
 
+    corpId:
+      req.body.corpId ??
+      req.user?.corpId,
+
     userId:
       req.user?.id ??
       req.user?.userId ??
       req.body.userId,
-
-    corpId:
-      req.body.corpId ??
-      req.user?.corpId,
   };
 
   const result = await service.submitTradeLicenseService(payload);

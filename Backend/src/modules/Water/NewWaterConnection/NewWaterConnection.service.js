@@ -1,27 +1,42 @@
+
 const repo = require("./NewWaterConnection.repo");
 const { AppError } = require("../../../libs/errors");
 
-/**
- * Submit New Water Connection application.
- */
 async function submitNewWaterConnectionService(payload) {
-  const outBinds = await repo.insertNewWaterConnection(payload);
+  try {
+    const outBinds = await repo.insertNewWaterConnection(payload);
 
-  if (outBinds.OUT_ERRCODE !== 9999) {
+    console.log("NEW WATER CONNECTION OUT BINDS:", outBinds);
+
+    const errCode = Number(outBinds.OUT_ERRCODE);
+    const errMsg = outBinds.OUT_ERRMSG;
+
+    if (errCode !== 9999) {
+      throw new AppError(
+        errMsg || `New Water Connection procedure failed. Error code: ${errCode}`,
+        400
+      );
+    }
+
+    return {
+      success: true,
+      errCode,
+      message: errMsg || "Application submitted successfully.",
+      applicationNumber: outBinds.OUT_APPLINO,
+      applicationId: outBinds.OUT_APPLID,
+    };
+  } catch (error) {
+    console.error("NEW WATER CONNECTION SERVICE ERROR:", error);
+
+    if (error instanceof AppError) {
+      throw error;
+    }
+
     throw new AppError(
-      outBinds.OUT_ERRMSG ||
-        "Failed to submit New Water Connection application",
+      error.message || "Failed to submit New Water Connection application",
       400
     );
   }
-
-  return {
-    success: true,
-    errCode: outBinds.OUT_ERRCODE,
-    message: outBinds.OUT_ERRMSG || "Application submitted successfully.",
-    applicationNumber: outBinds.OUT_APPLINO,
-    applicationId: outBinds.OUT_APPLID,
-  };
 }
 
 module.exports = {

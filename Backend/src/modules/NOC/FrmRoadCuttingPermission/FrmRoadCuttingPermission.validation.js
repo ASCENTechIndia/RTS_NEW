@@ -28,6 +28,11 @@ const NATURE_VALUES = [
 
 const frmRoadCuttingPermissionSchema = z
   .object({
+    // Application / Backend Details
+    ulbId: z.coerce.number().int().positive().optional(),
+    corpId: z.coerce.number().int().nonnegative().optional(),
+    serviceId: z.coerce.number().int().positive().optional(),
+    userId: z.string().optional(),
     // Application Details
     applicationNumber: optionalText,
     applicationNumberMr: optionalText,
@@ -48,7 +53,10 @@ const frmRoadCuttingPermissionSchema = z
     applicantNameMr: optionalText,
     applicantMobile: z
       .string()
-      .regex(/^\d{10}$/, "Applicant mobile number must contain exactly 10 digits"),
+      .regex(
+        /^\d{10}$/,
+        "Applicant mobile number must contain exactly 10 digits",
+      ),
     applicantMobileMr: optionalText,
 
     // B. Company / Organization Details
@@ -56,7 +64,10 @@ const frmRoadCuttingPermissionSchema = z
     companyNameMr: optionalText,
     companyContact: z
       .string()
-      .regex(/^\d{10}$/, "Company contact number must contain exactly 10 digits"),
+      .regex(
+        /^\d{10}$/,
+        "Company contact number must contain exactly 10 digits",
+      ),
     companyContactMr: optionalText,
     companyEmail: z
       .string()
@@ -77,26 +88,29 @@ const frmRoadCuttingPermissionSchema = z
     originPointMr: optionalText,
     destinationPoint: requiredText("Excavation Destination Point", 500),
     destinationPointMr: optionalText,
-    excavationLength: z.union([z.string(), z.number()]).refine(
-      (val) => Number(val) > 0,
-      { message: "Valid excavation length is required" }
-    ),
+    excavationLength: z
+      .union([z.string(), z.number()])
+      .refine((val) => Number(val) > 0, {
+        message: "Valid excavation length is required",
+      }),
     excavationLengthMr: optionalText,
-    excavationWidth: z.union([z.string(), z.number()]).refine(
-      (val) => Number(val) > 0,
-      { message: "Valid excavation width is required" }
-    ),
+    excavationWidth: z
+      .union([z.string(), z.number()])
+      .refine((val) => Number(val) > 0, {
+        message: "Valid excavation width is required",
+      }),
     excavationWidthMr: optionalText,
-    excavationDepth: z.union([z.string(), z.number()]).refine(
-      (val) => Number(val) > 0,
-      { message: "Valid excavation depth is required" }
-    ),
+    excavationDepth: z
+      .union([z.string(), z.number()])
+      .refine((val) => Number(val) > 0, {
+        message: "Valid excavation depth is required",
+      }),
     excavationDepthMr: optionalText,
     excavationMethod: z.enum(
       ["HDD", "Open Trenching", "Pits", "Duct", "1", "2", "3", "4"],
       {
         error: "Please select Excavation Method",
-      }
+      },
     ),
 
     // D. Site Supervisor / Engineer Details
@@ -104,7 +118,10 @@ const frmRoadCuttingPermissionSchema = z
     supervisorNameMr: optionalText,
     supervisorContact: z
       .string()
-      .regex(/^\d{10}$/, "Supervisor contact number must contain exactly 10 digits"),
+      .regex(
+        /^\d{10}$/,
+        "Supervisor contact number must contain exactly 10 digits",
+      ),
     supervisorContactMr: optionalText,
 
     // E. Payment and Road Reinstatement
@@ -115,7 +132,7 @@ const frmRoadCuttingPermissionSchema = z
       ["APPLICANT_AGENCY", "MUNICIPAL_ULB", "1", "2"],
       {
         error: "Please select Road Reinstatement Agency",
-      }
+      },
     ),
   })
   .passthrough()

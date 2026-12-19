@@ -1,26 +1,57 @@
+
 const repo = require("./FrmMandapStallPermission.repo");
 const { AppError } = require("../../../libs/errors");
 
-/**
- * Submit Mandap / Stall Permission application.
- */
 async function submitMandapStallPermissionService(payload) {
-  const outBinds = await repo.insertMandapStallPermission(payload);
+  let outBinds;
 
-  if (outBinds.out_errcode !== 9999) {
+  try {
+    outBinds = await repo.insertMandapStallPermission(payload);
+  } catch (error) {
+    console.error("Mandap Stall Service Error:", error);
+
+    if (error instanceof AppError) {
+      throw error;
+    }
+
     throw new AppError(
-      outBinds.out_ErrMsg ||
-        "Failed to submit Mandap / Stall Permission application",
+      error.message || "Failed to execute Mandap / Stall procedure.",
+      500
+    );
+  }
+
+  if (!outBinds) {
+    throw new AppError(
+      "No response received from Oracle procedure.",
+      500
+    );
+  }
+
+  const errCode = outBinds.out_errcode;
+  const errMsg = outBinds.out_errmsg;
+  const appliNo = outBinds.out_applino;
+  const applId = outBinds.out_applid;
+
+  console.log("MANDAP STALL OUT BINDS:", {
+    errCode,
+    errMsg,
+    appliNo,
+    applId,
+  });
+
+  if (Number(errCode) !== 9999) {
+    throw new AppError(
+      errMsg || "Failed to submit Mandap / Stall Permission application.",
       400
     );
   }
 
   return {
     success: true,
-    errCode: outBinds.out_errcode,
-    message: outBinds.out_ErrMsg || "Application submitted successfully.",
-    applicationNumber: outBinds.out_AppliNo,
-    applicationId: outBinds.out_Applid,
+    errCode,
+    message: errMsg || "Application submitted successfully.",
+    applicationNumber: appliNo,
+    applicationId: applId,
   };
 }
 

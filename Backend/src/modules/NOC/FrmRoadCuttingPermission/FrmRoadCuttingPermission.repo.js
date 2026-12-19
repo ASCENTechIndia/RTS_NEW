@@ -38,35 +38,78 @@ const REINSTATEMENT_MAP = {
 };
 
 function toNullableNumber(value) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
     return null;
   }
+
   const num = Number(value);
   return Number.isFinite(num) ? num : null;
 }
 
-function mapCode(value, map) {
-  if (value === undefined || value === null || String(value).trim() === "") {
+function toRequiredNumber(value, fieldName) {
+  const num = Number(value);
+
+  if (value === undefined || value === null || String(value).trim() === "" || !Number.isFinite(num)) {
+    throw new Error(`${fieldName} must be a valid number`);
+  }
+
+  return num;
+}
+
+function toNullableMobile(value) {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
     return null;
   }
+
+  const mobile = String(value).trim();
+
+  if (!/^\d{10}$/.test(mobile)) {
+    throw new Error("Mobile number must contain exactly 10 digits");
+  }
+
+  return Number(mobile);
+}
+
+function mapCode(value, map) {
+  if (
+    value === undefined ||
+    value === null ||
+    String(value).trim() === ""
+  ) {
+    return null;
+  }
+
   const num = Number(value);
-  if (Number.isInteger(num)) return num;
+
+  if (Number.isInteger(num)) {
+    return num;
+  }
+
   return map[String(value).trim().toUpperCase()] ?? null;
 }
 
-/**
- * Call Oracle procedure AORTS_ROADEXCAVATION_INS to insert
- * a Road Cutting Permission application.
- */
 async function insertRoadCuttingPermission(payload) {
-  const gender = mapCode(payload.gender, GENDER_MAP);
+  // Procedure accepts only one IN_NATURE NUMBER.
   const rawNature = Array.isArray(payload.excavationNature)
     ? payload.excavationNature[0]
     : payload.excavationNature;
+
+  const gender = mapCode(payload.gender, GENDER_MAP);
   const nature = mapCode(rawNature, NATURE_MAP);
   const method = mapCode(payload.excavationMethod, METHOD_MAP);
   const payMode = mapCode(payload.paymentMode, PAYMODE_MAP);
-  const reinstatement = mapCode(payload.reinstatementAgency, REINSTATEMENT_MAP);
+  const reinstatement = mapCode(
+    payload.reinstatementAgency,
+    REINSTATEMENT_MAP
+  );
 
   const sql = `
     BEGIN
@@ -74,79 +117,196 @@ async function insertRoadCuttingPermission(payload) {
         :in_ulbid,
         :in_corpid,
         :in_serviceid,
-        :in_UserId,
-        :in_IDNUMBER,
-        :in_GENDER,
-        :in_APPLICANTNAME,
-        :in_MOBILENO,
-        :in_COMPANYNAME,
-        :in_COMPANYMOBILE,
-        :in_COMPANYEMAIL,
-        :in_NATURE,
-        :in_OTHERWORK,
-        :in_SITELOCATION,
-        :in_ORIGIN,
-        :in_DESTINATION,
-        :in_LENGTH,
-        :in_WIDTH,
-        :in_DEPTH,
-        :in_METHOD,
-        :in_SUPERVISORNAME,
-        :in_SUPERVISORMOBILE,
-        :in_PAYMODE,
-        :in_REINSTATEMENT,
+        :in_userid,
+        :in_idnumber,
+        :in_gender,
+        :in_applicantname,
+        :in_mobileno,
+        :in_companyname,
+        :in_companymobile,
+        :in_companyemail,
+        :in_nature,
+        :in_otherwork,
+        :in_sitelocation,
+        :in_origin,
+        :in_destination,
+        :in_length,
+        :in_width,
+        :in_depth,
+        :in_method,
+        :in_supervisorname,
+        :in_supervisormobile,
+        :in_paymode,
+        :in_reinstatement,
         :out_errcode,
-        :out_ErrMsg,
-        :out_AppliNo,
-        :out_Applid
+        :out_errmsg,
+        :out_applino,
+        :out_applid
       );
     END;
   `;
 
   const binds = {
-    in_ulbid: toNullableNumber(payload.ulbId ?? payload.ulbid ?? 3),
-    in_corpid: toNullableNumber(payload.corpId ?? payload.corpid ?? 0),
-    in_serviceid: toNullableNumber(payload.serviceId ?? payload.serviceid ?? 931),
-    in_UserId: payload.userId || payload.submittedBy
-      ? String(payload.userId || payload.submittedBy)
-      : null,
+    in_ulbid: {
+      val: toRequiredNumber(payload.ulbId ?? payload.ulbid ?? 3, "ULB ID"),
+      type: oracledb.NUMBER,
+    },
 
-    in_IDNUMBER: payload.aadhaarNumber || null,
-    in_GENDER: gender,
-    in_APPLICANTNAME: payload.applicantName || null,
-    in_MOBILENO: payload.applicantMobile || null,
+    in_corpid: {
+      val: toRequiredNumber(payload.corpId ?? payload.corpid ?? 0, "Corporation ID"),
+      type: oracledb.NUMBER,
+    },
 
-    in_COMPANYNAME: payload.companyName || null,
-    in_COMPANYMOBILE: payload.companyContact || null,
-    in_COMPANYEMAIL: payload.companyEmail || null,
+    in_serviceid: {
+      val: toRequiredNumber(payload.serviceId ?? payload.serviceid ?? 931, "Service ID"),
+      type: oracledb.NUMBER,
+    },
 
-    in_NATURE: nature,
-    in_OTHERWORK: payload.otherExcavationNature || null,
-    in_SITELOCATION: payload.excavationSite || null,
-    in_ORIGIN: payload.originPoint || null,
-    in_DESTINATION: payload.destinationPoint || null,
-    in_LENGTH: toNullableNumber(payload.excavationLength),
-    in_WIDTH: toNullableNumber(payload.excavationWidth),
-    in_DEPTH: toNullableNumber(payload.excavationDepth),
-    in_METHOD: method,
+    // Procedure signature: IN_USERID VARCHAR2
+    in_userid: {
+      val: payload.userId || payload.submittedBy
+        ? String(payload.userId || payload.submittedBy)
+        : null,
+      type: oracledb.STRING,
+    },
 
-    in_SUPERVISORNAME: payload.supervisorName || null,
-    in_SUPERVISORMOBILE: payload.supervisorContact || null,
+    in_idnumber: {
+      val: payload.aadhaarNumber || null,
+      type: oracledb.STRING,
+    },
 
-    in_PAYMODE: payMode,
-    in_REINSTATEMENT: reinstatement,
+    in_gender: {
+      val: gender,
+      type: oracledb.NUMBER,
+    },
 
-    out_errcode: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
-    out_ErrMsg: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 1000 },
-    out_AppliNo: { dir: oracledb.BIND_OUT, type: oracledb.STRING, maxSize: 500 },
-    out_Applid: { dir: oracledb.BIND_OUT, type: oracledb.NUMBER },
+    in_applicantname: {
+      val: payload.applicantName || null,
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: IN_MOBILENO NUMBER
+    in_mobileno: {
+      val: toNullableMobile(payload.applicantMobile),
+      type: oracledb.NUMBER,
+    },
+
+    in_companyname: {
+      val: payload.companyName || null,
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: IN_COMPANYMOBILE NUMBER
+    in_companymobile: {
+      val: toNullableMobile(payload.companyContact),
+      type: oracledb.NUMBER,
+    },
+
+    in_companyemail: {
+      val: payload.companyEmail || null,
+      type: oracledb.STRING,
+    },
+
+    in_nature: {
+      val: nature,
+      type: oracledb.NUMBER,
+    },
+
+    in_otherwork: {
+      val: payload.otherExcavationNature || null,
+      type: oracledb.STRING,
+    },
+
+    in_sitelocation: {
+      val: payload.excavationSite || null,
+      type: oracledb.STRING,
+    },
+
+    in_origin: {
+      val: payload.originPoint || null,
+      type: oracledb.STRING,
+    },
+
+    in_destination: {
+      val: payload.destinationPoint || null,
+      type: oracledb.STRING,
+    },
+
+    in_length: {
+      val: toNullableNumber(payload.excavationLength),
+      type: oracledb.NUMBER,
+    },
+
+    in_width: {
+      val: toNullableNumber(payload.excavationWidth),
+      type: oracledb.NUMBER,
+    },
+
+    in_depth: {
+      val: toNullableNumber(payload.excavationDepth),
+      type: oracledb.NUMBER,
+    },
+
+    in_method: {
+      val: method,
+      type: oracledb.NUMBER,
+    },
+
+    in_supervisorname: {
+      val: payload.supervisorName || null,
+      type: oracledb.STRING,
+    },
+
+    // Procedure signature: IN_SUPERVISORMOBILE NUMBER
+    in_supervisormobile: {
+      val: toNullableMobile(payload.supervisorContact),
+      type: oracledb.NUMBER,
+    },
+
+    in_paymode: {
+      val: payMode,
+      type: oracledb.NUMBER,
+    },
+
+    in_reinstatement: {
+      val: reinstatement,
+      type: oracledb.NUMBER,
+    },
+
+    out_errcode: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
+
+    out_errmsg: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 4000,
+    },
+
+    out_applino: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.STRING,
+      maxSize: 500,
+    },
+
+    out_applid: {
+      dir: oracledb.BIND_OUT,
+      type: oracledb.NUMBER,
+    },
   };
+
+  console.log("ROAD CUTTING PROCEDURE INPUT:", binds);
 
   const result = await executeProcedure({ sql, binds });
 
   if (!result.success) {
-    throw new Error(result.error || "Database procedure execution failed");
+    throw new Error(
+      result.error || "Road Cutting procedure execution failed"
+    );
   }
+
+  console.log("ROAD CUTTING PROCEDURE OUTPUT:", result.outBinds);
 
   return result.outBinds;
 }

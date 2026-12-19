@@ -1,5 +1,6 @@
 
 const express = require("express");
+const auth = require("../../../middlewares/auth.middleware")
 
 const {
   submitTradeLicense,
@@ -7,6 +8,6 @@ const {
 
 const router = express.Router();
 
-router.post("/submit", submitTradeLicense);
+router.post("/submit",auth(), submitTradeLicense);
 
 module.exports = router;
